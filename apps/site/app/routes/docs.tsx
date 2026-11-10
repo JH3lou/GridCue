@@ -1,7 +1,7 @@
 import { useFumadocsLoader } from "fumadocs-core/source/client";
 import { DocsLayout } from "fumadocs-ui/layouts/docs";
 import { DocsBody, DocsDescription, DocsPage, DocsTitle, MarkdownCopyButton, ViewOptionsPopover } from "fumadocs-ui/layouts/docs/page";
-import { use } from "react";
+import { type CSSProperties, use } from "react";
 import { useMDXComponents } from "@/components/mdx";
 import { baseOptions } from "@/lib/layout.shared";
 import { getPageMarkdownUrl, gitConfig } from "@/lib/shared";
@@ -48,11 +48,15 @@ function Content({ path, markdownUrl }: { path: string; markdownUrl: string }) {
   );
 }
 
+// Fumadocs caps the docs grid at 97rem and centres it, which leaves the sidebar floating on wide screens.
+// A full-width layout keeps the sidebar on the left edge and the TOC on the right; the article keeps its own 900px cap.
+const fullWidthLayout = { style: { "--fd-layout-width": "100%" } as CSSProperties };
+
 export default function Page({ loaderData }: Route.ComponentProps) {
   const { pageTree, path, markdownUrl } = useFumadocsLoader(loaderData);
 
   return (
-    <DocsLayout {...baseOptions()} tree={pageTree}>
+    <DocsLayout {...baseOptions()} tree={pageTree} containerProps={fullWidthLayout}>
       <Content path={path} markdownUrl={markdownUrl} />
     </DocsLayout>
   );
