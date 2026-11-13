@@ -28,8 +28,9 @@ function Content({ path, markdownUrl }: { path: string; markdownUrl: string }) {
   const { toc } = use(page.load());
   const Mdx = page.body;
 
+  // The TOC's pt-14 matches the article's top padding, so "On this page" lines up with the breadcrumb.
   return (
-    <DocsPage toc={toc} full={page.full}>
+    <DocsPage toc={toc} full={page.full} tableOfContent={{ container: { className: "pt-14" } }}>
       <title>{page.title}</title>
       <meta name="description" content={page.description} />
       <DocsTitle>{page.title}</DocsTitle>
@@ -48,15 +49,23 @@ function Content({ path, markdownUrl }: { path: string; markdownUrl: string }) {
   );
 }
 
-// Fumadocs caps the docs grid at 97rem and centres it, which leaves the sidebar floating on wide screens.
-// A full-width layout keeps the sidebar on the left edge and the TOC on the right; the article keeps its own 900px cap.
-const fullWidthLayout = { style: { "--fd-layout-width": "100%" } as CSSProperties };
+// Keeps the docs against the left edge: sidebar, article and TOC keep Fumadocs' 97rem cap and only the right
+// gutter takes spare width. The first column is 0 while the sidebar is docked and the sidebar's width once it
+// collapses, so the article never moves. This mirrors Fumadocs' grid in
+// fumadocs-ui/dist/layouts/docs/slots/container.js with only the first column changed; follow it on upgrades.
+const leftAnchoredLayout = {
+  style: {
+    gridTemplate: `"sidebar sidebar header toc toc"
+"sidebar sidebar toc-popover toc toc"
+"sidebar sidebar main toc toc" 1fr / calc(var(--fd-sidebar-width) - var(--fd-sidebar-col)) var(--fd-sidebar-col) minmax(0, calc(var(--fd-layout-width,97rem) - var(--fd-sidebar-width) - var(--fd-toc-width))) var(--fd-toc-width) minmax(min-content, 1fr)`,
+  } as CSSProperties,
+};
 
 export default function Page({ loaderData }: Route.ComponentProps) {
   const { pageTree, path, markdownUrl } = useFumadocsLoader(loaderData);
 
   return (
-    <DocsLayout {...baseOptions()} tree={pageTree} containerProps={fullWidthLayout}>
+    <DocsLayout {...baseOptions()} tree={pageTree} containerProps={leftAnchoredLayout}>
       <Content path={path} markdownUrl={markdownUrl} />
     </DocsLayout>
   );

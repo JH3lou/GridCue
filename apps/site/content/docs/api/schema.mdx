@@ -30,7 +30,13 @@ The result is checked against the `ViewSchema` shape before it is returned.
 
 ```ts
 const schema = defineSchema(
-  [{ id: "account_number" }, { id: "account_type" }, { id: "market_value" }, { id: "advisor" }, { id: "ssn" }],
+  [
+    { id: "account_number" },
+    { id: "account_type" },
+    { id: "market_value" },
+    { id: "advisor" },
+    { id: "ssn" },
+  ],
   {
     id: "accounts",
     rowNoun: "account",
@@ -105,7 +111,15 @@ interface ColumnOverride {
 ## Column kinds
 
 ```ts
-type ColumnKind = "string" | "number" | "currency" | "percent" | "date" | "datetime" | "boolean" | "enum";
+type ColumnKind =
+  | "string"
+  | "number"
+  | "currency"
+  | "percent"
+  | "date"
+  | "datetime"
+  | "boolean"
+  | "enum";
 ```
 
 Each kind has a fixed set of filter operators. `allowedOperators` can narrow it.
@@ -140,9 +154,24 @@ A money or percentage column infers as `number`. Declare it as `currency` or `pe
 ## Column capabilities
 
 ```ts
-type ColumnCapability = "filter" | "sort" | "group" | "aggregate" | "show" | "hide" | "reorder" | "pin";
+type ColumnCapability =
+  | "filter"
+  | "sort"
+  | "group"
+  | "aggregate"
+  | "show"
+  | "hide"
+  | "reorder"
+  | "pin";
 
-const DEFAULT_CAPABILITIES: ColumnCapability[] = ["filter", "sort", "group", "show", "hide", "reorder"];
+const DEFAULT_CAPABILITIES: ColumnCapability[] = [
+  "filter",
+  "sort",
+  "group",
+  "show",
+  "hide",
+  "reorder",
+];
 ```
 
 Every column that is not restricted gets `DEFAULT_CAPABILITIES` unless its override says otherwise. `aggregate` and `pin` exist in the protocol but are not defaults, and no first-release adapter supports the operations that use them.
@@ -152,7 +181,10 @@ Every column that is not restricted gets `DEFAULT_CAPABILITIES` unless its overr
 ```ts
 import { schemaFromTanStack } from "gridcue/tanstack-table";
 
-function schemaFromTanStack(table: TanStackTableLike, options?: Omit<SchemaOptions, "sampleRows">): ViewSchema;
+function schemaFromTanStack(
+  table: TanStackTableLike,
+  options?: Omit<SchemaOptions, "sampleRows">,
+): ViewSchema;
 ```
 
 Builds a schema from a TanStack Table v9 instance. It reads every leaf column, uses a column's `columnDef.header` as its label when the header is a string, and infers kinds from the first 50 rows of the table's core row model. It takes every `SchemaOptions` field except `sampleRows`, which it fills itself, and passes them to `defineSchema`.

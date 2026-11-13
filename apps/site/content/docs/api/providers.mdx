@@ -46,7 +46,9 @@ A deterministic, rule-based Intent Provider for tests, demos and keyless develop
 `LiteralKind` is `"number" | "currency" | "percent" | "date" | "text" | "unreadable"`.
 
 ```ts
-const provider = createMockProvider({ defaultColumnForKind: { currency: "market_value", percent: "concentration" } });
+const provider = createMockProvider({
+  defaultColumnForKind: { currency: "market_value", percent: "concentration" },
+});
 ```
 
 ## createRemoteProvider
@@ -126,7 +128,11 @@ Behavior to know:
 import { createGridCueHandler, createJevProvider } from "gridcue/server";
 
 export const POST = createGridCueHandler({
-  provider: createJevProvider({ apiKey: process.env.JEV_API_KEY, strategy: "fan-out", signals: { values: true } }),
+  provider: createJevProvider({
+    apiKey: process.env.JEV_API_KEY,
+    strategy: "fan-out",
+    signals: { values: true },
+  }),
 });
 ```
 
@@ -206,7 +212,15 @@ Builds the `ResolutionRequest` the Controller sends to a provider. You need it o
 import { buildResolutionRequest, isExposed, matchMentions, normalize } from "gridcue";
 
 const input = normalize("taxable accounts over $1M, largest first");
-const mentions = matchMentions(input.clauses, schema.columns.filter(isExposed), { rowNoun: schema.rowNoun });
-const request = buildResolutionRequest(input, schema, adapter.getCapabilities(), adapter.getState().state, mentions);
+const mentions = matchMentions(input.clauses, schema.columns.filter(isExposed), {
+  rowNoun: schema.rowNoun,
+});
+const request = buildResolutionRequest(
+  input,
+  schema,
+  adapter.getCapabilities(),
+  adapter.getState().state,
+  mentions,
+);
 const result = await provider.resolve(request);
 ```

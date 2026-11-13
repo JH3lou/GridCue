@@ -14,7 +14,14 @@ import {
   JEV_SIGNALS,
   JEV_STRATEGIES,
 } from "gridcue/server";
-import type { GridCueHandler, HandlerOptions, JevClient, JevProviderOptions, JevSignal, JevStrategy } from "gridcue/server";
+import type {
+  GridCueHandler,
+  HandlerOptions,
+  JevClient,
+  JevProviderOptions,
+  JevSignal,
+  JevStrategy,
+} from "gridcue/server";
 ```
 
 ## createGridCueHandler
@@ -88,7 +95,9 @@ import { createGridCueHandler, createJevProvider, toNodeHandler } from "gridcue/
 const app = express();
 app.post(
   "/api/gridcue",
-  toNodeHandler(createGridCueHandler({ provider: createJevProvider({ apiKey: process.env.JEV_API_KEY }) })),
+  toNodeHandler(
+    createGridCueHandler({ provider: createJevProvider({ apiKey: process.env.JEV_API_KEY }) }),
+  ),
 );
 ```
 
@@ -130,7 +139,8 @@ They are documented on the [Providers](/docs/api/providers#createjevprovider) pa
 The browser stub throws as soon as it is imported:
 
 ```text
-gridcue/server runs only on a server. Import createRemoteProvider from "gridcue" in the browser instead.
+gridcue/server runs only on a server.
+Import createRemoteProvider from "gridcue" in the browser instead.
 ```
 
 `workerd` and `edge-light` are listed before `browser`, because wrangler resolves with `workerd`, `worker` and `browser` together; without them a Worker would get the stub. The `worker` condition is deliberately not listed: bundlers use it for browser Web Workers, and resolving the real module there would put the key inside a page's own Web Worker. See ADR 0011 in the repository. `@typesafe-ai/sdk`, which the Jev provider uses, runs under `workerd` too: a live Jev request was checked under `wrangler dev`, with and without `nodejs_compat`.

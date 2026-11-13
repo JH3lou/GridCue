@@ -86,7 +86,8 @@ export const createResetProvider = (): IntentProvider => ({
     return {
       clauses: request.clauses.map((clause): ClauseResolution => {
         const families =
-          /\bclear\b.*\bfilters?\b/.test(clause.text) && request.candidates.families.includes("filter.clear")
+          /\bclear\b.*\bfilters?\b/.test(clause.text) &&
+          request.candidates.families.includes("filter.clear")
             ? [{ id: "filter.clear", confidence: 0.95 }]
             : /\breset\b/.test(clause.text) && request.candidates.families.includes("view.reset")
               ? [{ id: "view.reset", confidence: 0.95 }]
@@ -113,7 +114,9 @@ A provider that holds a key belongs on the server, behind the Server Handler:
 ```ts
 // Server
 import { createGridCueHandler } from "gridcue/server";
-export const POST = createGridCueHandler({ provider: createMyProvider({ apiKey: process.env.MY_KEY }) });
+export const POST = createGridCueHandler({
+  provider: createMyProvider({ apiKey: process.env.MY_KEY }),
+});
 
 // Browser
 import { createRemoteProvider } from "gridcue";

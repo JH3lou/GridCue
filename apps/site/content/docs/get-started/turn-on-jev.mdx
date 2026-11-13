@@ -54,7 +54,9 @@ Express, or any Node `(req, res)` server, through `toNodeHandler`:
 import express from "express";
 import { createGridCueHandler, createJevProvider, toNodeHandler } from "gridcue/server";
 
-const handler = createGridCueHandler({ provider: createJevProvider({ apiKey: process.env.JEV_API_KEY }) });
+const handler = createGridCueHandler({
+  provider: createJevProvider({ apiKey: process.env.JEV_API_KEY }),
+});
 
 const app = express();
 app.post("/api/gridcue", toNodeHandler(handler));

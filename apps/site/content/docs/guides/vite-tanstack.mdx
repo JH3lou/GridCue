@@ -58,7 +58,8 @@ export function Accounts() {
     features,
     columns,
     data,
-    defaultColumn: { filterFn: gridcueFilterFn }, // 1. GridCue filters evaluate like the Rows Adapter's
+    // 1. GridCue filters evaluate like the Rows Adapter's
+    defaultColumn: { filterFn: gridcueFilterFn },
   });
 
   const [cue] = useState(() => {
@@ -135,7 +136,9 @@ import { createGridCueHandler, createJevProvider, toNodeHandler } from "gridcue/
 
 /** Jev when JEV_API_KEY is set on the server, the Mock Provider otherwise. */
 export const gridcueApi = (env: Record<string, string | undefined>) => {
-  const provider = env.JEV_API_KEY ? createJevProvider({ apiKey: env.JEV_API_KEY }) : createMockProvider();
+  const provider = env.JEV_API_KEY
+    ? createJevProvider({ apiKey: env.JEV_API_KEY })
+    : createMockProvider();
   return { listener: toNodeHandler(createGridCueHandler({ provider })) };
 };
 ```
@@ -150,7 +153,8 @@ import { gridcueApi } from "./gridcue-api.ts";
 
 const gridcue = (env: Record<string, string>): Plugin => {
   const api = gridcueApi(env);
-  const mount = (server: { middlewares: { use(path: string, fn: typeof api.listener): unknown } }): void => {
+  type Server = { middlewares: { use(path: string, fn: typeof api.listener): unknown } };
+  const mount = (server: Server): void => {
     server.middlewares.use("/api/gridcue", api.listener);
   };
   return { name: "gridcue-api", configureServer: mount, configurePreviewServer: mount };

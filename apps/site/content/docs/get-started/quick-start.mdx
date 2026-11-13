@@ -37,7 +37,11 @@ import {
 import { createGridCue } from "gridcue";
 import { createMockProvider } from "gridcue/mock";
 import { GridCueBar } from "gridcue/react";
-import { createTanStackAdapter, gridcueFilterFn, schemaFromTanStack } from "gridcue/tanstack-table";
+import {
+  createTanStackAdapter,
+  gridcueFilterFn,
+  schemaFromTanStack,
+} from "gridcue/tanstack-table";
 import "gridcue/styles.css";
 import { useState } from "react";
 
@@ -103,7 +107,9 @@ The Mock matches names as written. It does not know that "rep" means Advisor, th
 - Tell the Mock which column a bare amount means:
 
 ```ts
-createMockProvider({ defaultColumnForKind: { currency: "market_value", percent: "concentration" } });
+createMockProvider({
+  defaultColumnForKind: { currency: "market_value", percent: "concentration" },
+});
 ```
 
 Jev does not need these hints for every phrasing, but it still benefits from aliases and approved values.
@@ -117,7 +123,10 @@ import { applyView, createGridCue, createRowsAdapter, defineSchema } from "gridc
 import { createMockProvider } from "gridcue/mock";
 import { useSyncExternalStore } from "react";
 
-const schema = defineSchema([{ id: "market_value", label: "Market value", kind: "currency" } /* … */]);
+const schema = defineSchema([
+  { id: "market_value", label: "Market value", kind: "currency" },
+  /* … */
+]);
 const adapter = createRowsAdapter({ schema });
 const cue = createGridCue({ adapter, provider: createMockProvider() });
 

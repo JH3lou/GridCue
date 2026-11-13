@@ -41,8 +41,16 @@ An adapter should check `isApplicable(plan)` before applying and return `ADAPTER
 import { isApplicable, resultingState } from "gridcue";
 
 async apply(plan) {
-  if (!isApplicable(plan)) return { ok: false, code: "ADAPTER_NOT_APPLICABLE", message: "Only validated plans can be applied." };
-  if (plan.baseRevision !== current.revision) return { ok: false, code: "ADAPTER_STALE_REVISION", message: "The view changed first." };
+  if (!isApplicable(plan)) {
+    return {
+      ok: false,
+      code: "ADAPTER_NOT_APPLICABLE",
+      message: "Only validated plans can be applied.",
+    };
+  }
+  if (plan.baseRevision !== current.revision) {
+    return { ok: false, code: "ADAPTER_STALE_REVISION", message: "The view changed first." };
+  }
   return { ok: true, state: write(resultingState(plan)) };
 }
 ```
@@ -143,7 +151,11 @@ adapter.setState((s) => ({ ...s, sorts: [{ columnId: "market_value", direction: 
 ```ts
 import { applyView } from "gridcue";
 
-function applyView<Row extends object>(rows: readonly Row[], state: ViewState, schema: ViewSchema): ViewResult<Row>;
+function applyView<Row extends object>(
+  rows: readonly Row[],
+  state: ViewState,
+  schema: ViewSchema,
+): ViewResult<Row>;
 
 interface ViewResult<Row> {
   /** Visible column IDs, in display order. */
@@ -212,7 +224,11 @@ const [cue] = useState(() => {
 ```ts
 import { gridcueFilterFn } from "gridcue/tanstack-table";
 
-function gridcueFilterFn(row: { getValue(columnId: string): unknown }, columnId: string, value: unknown): boolean;
+function gridcueFilterFn(
+  row: { getValue(columnId: string): unknown },
+  columnId: string,
+  value: unknown,
+): boolean;
 ```
 
 A TanStack filter function that evaluates GridCue's predicates exactly as the Rows Adapter does. Register it once with `defaultColumn: { filterFn: gridcueFilterFn }`. It passes every row for a filter value that is not GridCue's, and it does not evaluate a Host filter value stored alongside GridCue's. For a column that needs its own filter honored too, use `withGridCueFilter`.
@@ -237,7 +253,10 @@ const columns = [
 
 ```ts
 interface TanStackTableLike {
-  store: { state: TanStackState; subscribe(listener: () => void): { unsubscribe(): void } | (() => void) };
+  store: {
+    state: TanStackState;
+    subscribe(listener: () => void): { unsubscribe(): void } | (() => void);
+  };
   _reactivity: { batch(fn: () => void): void };
   setColumnFilters(filters: Array<{ id: string; value: unknown }>): void;
   setSorting(sorting: Array<{ id: string; desc: boolean }>): void;

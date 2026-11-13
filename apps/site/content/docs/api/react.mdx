@@ -27,7 +27,12 @@ interface GridCueBinding extends ControllerState {
   apply: GridCueController["apply"];
   cancel: GridCueController["cancel"];
   undo: GridCueController["undo"];
-  onInputKeyDown: (event: { key: string; metaKey: boolean; ctrlKey: boolean; preventDefault(): void }) => void;
+  onInputKeyDown: (event: {
+    key: string;
+    metaKey: boolean;
+    ctrlKey: boolean;
+    preventDefault(): void;
+  }) => void;
 }
 ```
 
@@ -57,12 +62,22 @@ function MyBar({ controller }: { controller: GridCueController }) {
   const [text, setText] = useState("");
   return (
     <form onSubmit={(e) => { e.preventDefault(); void cue.propose(text); }}>
-      <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={cue.onInputKeyDown} />
+      <input
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={cue.onInputKeyDown}
+      />
       <p role="status">{STATUS_LABEL[cue.status]} {cue.message}</p>
       {cue.status === "ready" && cue.preview && (
         <>
           <ul>{cue.preview.lines.map((line) => <li key={line}>{line}</li>)}</ul>
-          <button type="button" aria-keyshortcuts={APPLY_SHORTCUT.aria} onClick={() => void cue.apply()}>Apply</button>
+          <button
+            type="button"
+            aria-keyshortcuts={APPLY_SHORTCUT.aria}
+            onClick={() => void cue.apply()}
+          >
+            Apply
+          </button>
         </>
       )}
     </form>

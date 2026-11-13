@@ -10,7 +10,14 @@ GridCue ships two: the **Rows Adapter** (`createRowsAdapter`, for rows in memory
 ## The interface
 
 ```ts
-import type { ApplicableViewPlan, ApplyResult, VersionedViewState, ViewCapabilities, ViewSchema, ViewState } from "gridcue";
+import type {
+  ApplicableViewPlan,
+  ApplyResult,
+  VersionedViewState,
+  ViewCapabilities,
+  ViewSchema,
+  ViewState,
+} from "gridcue";
 
 interface GridAdapter {
   getSchema(): ViewSchema;
@@ -118,9 +125,16 @@ export const createMyGridAdapter = (schema: ViewSchema, grid: MyGrid): GridAdapt
     getState: current,
     getDefaultState: () => structuredClone(defaultState),
     async apply(plan) {
-      if (!isApplicable(plan)) return { ok: false, code: "ADAPTER_NOT_APPLICABLE", message: "Only validated plans can be applied." };
-      if (plan.baseRevision !== current().revision)
+      if (!isApplicable(plan)) {
+        return {
+          ok: false,
+          code: "ADAPTER_NOT_APPLICABLE",
+          message: "Only validated plans can be applied.",
+        };
+      }
+      if (plan.baseRevision !== current().revision) {
         return { ok: false, code: "ADAPTER_STALE_REVISION", message: "The view changed first." };
+      }
       return write(resultingState(plan));
     },
     async restore(snapshot) {

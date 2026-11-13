@@ -73,7 +73,9 @@ let handler: GridCueHandler | undefined;
 
 export default {
   async fetch(request: Request, env: { JEV_API_KEY: string }): Promise<Response> {
-    if (new URL(request.url).pathname !== "/api/gridcue") return new Response("Not found", { status: 404 });
+    if (new URL(request.url).pathname !== "/api/gridcue") {
+      return new Response("Not found", { status: 404 });
+    }
     handler ??= createGridCueHandler({ provider: createJevProvider({ apiKey: env.JEV_API_KEY }) });
     return handler(request);
   },

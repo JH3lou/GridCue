@@ -80,7 +80,8 @@ import { type Account, initialState, schema } from "@/lib/accounts-schema";
 export function AccountsView({ rows }: { rows: Account[] }) {
   const [{ adapter, cue }] = useState(() => {
     const adapter = createRowsAdapter({ schema, initialState });
-    return { adapter, cue: createGridCue({ adapter, provider: createRemoteProvider({ endpoint: "/api/gridcue" }) }) };
+    const provider = createRemoteProvider({ endpoint: "/api/gridcue" });
+    return { adapter, cue: createGridCue({ adapter, provider }) };
   });
   const { state } = useSyncExternalStore(adapter.subscribe, adapter.getState, adapter.getState);
   const view = applyView(rows, state, schema);

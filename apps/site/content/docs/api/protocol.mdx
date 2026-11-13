@@ -248,7 +248,13 @@ One decision behind a plan: what was decided (`key`), what was chosen (`selected
 ## UnsupportedCategory
 
 ```ts
-type UnsupportedCategory = "data_mutation" | "workflow_action" | "navigation" | "export" | "restricted_column" | "unknown";
+type UnsupportedCategory =
+  | "data_mutation"
+  | "workflow_action"
+  | "navigation"
+  | "export"
+  | "restricted_column"
+  | "unknown";
 ```
 
 | Value | Meaning |
@@ -329,7 +335,10 @@ const VIEW_FAMILIES = [
 ] as const;
 
 const UNSUPPORTED_FAMILIES = [
-  "unsupported.data_mutation", "unsupported.workflow_action", "unsupported.navigation", "unsupported.export",
+  "unsupported.data_mutation",
+  "unsupported.workflow_action",
+  "unsupported.navigation",
+  "unsupported.export",
 ] as const;
 ```
 
@@ -377,7 +386,11 @@ interface ClauseResolution {
   kind?: Pick;
   adds?: number;
   outer?: Array<{ outerId: string; innerId: string; confidence: number }>;
-  readings?: Array<{ columnId: string; reading: "column" | "records" | "rows"; confidence: number }>;
+  readings?: Array<{
+    columnId: string;
+    reading: "column" | "records" | "rows";
+    confidence: number;
+  }>;
   literalColumns?: Array<{ literalIndex: number; columnId: string; confidence: number }>;
 }
 ```

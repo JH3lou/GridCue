@@ -71,7 +71,10 @@ For how the bands shape Clarifications, see [Providers and confidence](/docs/con
 interface GridCueController {
   getState(): ControllerState;
   subscribe(listener: () => void): () => void;
-  propose(text: string, options?: { channel?: "typed" | "dictated" | "api" }): Promise<ViewPlan | null>;
+  propose(
+    text: string,
+    options?: { channel?: "typed" | "dictated" | "api" },
+  ): Promise<ViewPlan | null>;
   answer(clarificationId: string, optionId: string): ViewPlan | null;
   apply(): Promise<boolean>;
   cancel(): void;
@@ -99,7 +102,10 @@ Calls `listener` after every state change, including changes the Controller pick
 ### propose
 
 ```ts
-propose(text: string, options?: { channel?: "typed" | "dictated" | "api" }): Promise<ViewPlan | null>;
+propose(
+  text: string,
+  options?: { channel?: "typed" | "dictated" | "api" },
+): Promise<ViewPlan | null>;
 ```
 
 Turns an Utterance into a View Plan and a Preview.

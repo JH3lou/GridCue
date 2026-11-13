@@ -13,7 +13,8 @@ The complete arrangement of a grid at one moment. GridCue represents it the same
 interface ViewState {
   visibleColumnIds: string[];
   columnOrder: string[];
-  filters: FilterGroup | null; // AND of predicates such as { columnId, operator: "gt", value: 1000000 }
+  // AND of predicates such as { columnId, operator: "gt", value: 1000000 }
+  filters: FilterGroup | null;
   sorts: SortSpec[]; // { columnId, direction: "asc" | "desc" }, primary first
   groupBy: string[]; // outermost first
   // Reserved in the protocol, not proposed yet:
@@ -59,14 +60,25 @@ For "Roth accounts sorted by market value, largest first":
   "operations": [
     {
       "type": "filter.add",
-      "predicate": { "id": "filter_1", "type": "predicate", "columnId": "registration_type", "operator": "eq", "value": "roth_ira" },
+      "predicate": {
+        "id": "filter_1",
+        "type": "predicate",
+        "columnId": "registration_type",
+        "operator": "eq",
+        "value": "roth_ira"
+      },
       "combineWith": "and"
     },
     { "type": "sort.set", "sorts": [{ "columnId": "market_value", "direction": "desc" }] }
   ],
   "confidence": 0.95,
   "evidence": [
-    { "key": "c0.value.registration_type", "selectedId": "roth_ira", "confidence": 1, "source": "deterministic" },
+    {
+      "key": "c0.value.registration_type",
+      "selectedId": "roth_ira",
+      "confidence": 1,
+      "source": "deterministic"
+    },
     { "key": "c0.family", "selectedId": "sort", "confidence": 0.95, "source": "provider" }
   ],
   "clarifications": [],
@@ -95,7 +107,9 @@ The deterministic, human-readable description of exactly what a View Plan would 
 ```ts
 const { preview } = cue.getState();
 preview?.lines; // ["Filter Registration type to Roth IRA", "Sort by Market value, descending"]
-preview?.text; // "Filter Registration type to Roth IRA; sort by Market value, descending. No records will be changed."
+preview?.text;
+// "Filter Registration type to Roth IRA; sort by Market value, descending. " +
+// "No records will be changed."
 ```
 
 GridCue does not auto-apply. The User applies from the Preview, or cancels.
