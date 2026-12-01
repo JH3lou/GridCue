@@ -563,26 +563,14 @@ Decisions for the owner. None shows a wrong view today unless its row says so. E
 
 | PR | Question | The lead's recommendation |
 | --- | --- | --- |
-| 20 | `describeView` can't know the Host's input limit, which lives on the Controller | Add a `maxLength` option that defaults to 500 and that `ControllerState.view` fills in |
-| 20 | The spec doesn't say which text Tab replaces | The word from the last space before the caret to the caret; offer a completion only when the caret ends the word |
-| 20 | The `proposeView` bar says the applied view equals the saved one, and doesn't say that the ids of filters and filter groups are not compared | Say so in R1's plan: the reducer makes those ids, so a saved view's can never match |
-| 20 | The gate line says only live runs judge the live-only sets, and also that the Local Resolver runs every set | Say in the four bets PR 4 that the Local Resolver run covers every set, the live-only ones too, and fails on a wrong view among the results it resolves, as the table's row has it |
-| 21 | "Northgate and gain at or above $50k" asks "not either one", because of the "or" in "at or above" | Read it: skip the "or" of "at or above" and "at or below". It adds a ready reading |
 | 21 | "hide concentration where market value is over $1m" hides the column and adds the filter, as the docs say of "hide C where …". The second held-out set's labeller would ask: a column can't be hidden for some rows, and elsewhere "hide … where" leaves rows out (6 cases) | Keep the documented reading. The six cases are in `REVIEW_R2_FOR_THE_OWNER` in `evals/run.ts` until the owner rules |
-| 23 | Task 4.3 leaves the Next.js grid out of the count caption, which spec section 9 names | Name all three grids in the task |
 | 24 | The Query Check compares ids as a set, so a Data Query that returns a row twice passes. G5's blind sets hold two wrong Data Queries that pass only for this: each reads one row on two pages and loses none, which a User sees as the same row twice. Both are in the example's tests as what holds today | `compare(ids)` fails on a repeated id and names it |
 | 24 | An empty operand (`eq ""`, `contains ""`) passes validation; the spec now states which rows each keeps | Leave validation as it is |
 | 25 | Undo of a save can remove a saved view the User changed on another screen | Keep the callbacks, and add a Host rule: `remove` may refuse a changed view by throwing |
-| 26 | A total kept per Revision goes stale when the Host's rows change | Drop the cache and count the total beside each plan's count |
-| 28 | "group by owner, then top 3 entries by amount" keeps the top 3 overall and shows them grouped, as the count's spec has it. The second held-out set's labeller would ask: it could mean 3 per owner (2 cases, in the same list) | Ask when a count is said after a grouping in one request. "Group by owner" on a view that already has a count stays ready |
-| 32 | "balance over 100 without an advisor" asks how to compare | Read "without" there as "with no" is read. It adds a ready reading |
-| 33 | When the Row Noun is also a column's alias, "account number column" beside a term is dropped as the rows, and the request asks | Scope the drop to the Row Noun's own words. It adds a ready reading |
 | 33 | A term changed in place after `defineSchema` is not read; the docs now say to call `defineSchema` again | Leave the `ViewSchema` type as it is |
 | 34 | "sort by market value, then Avery Lane" asks, where a declared value in that place filters | Keep the question |
 | 34 | A Local Value that holds "or" ("Smith or Jones") trips the either-or question in one word order | Keep the question unless a real Host holds such values |
-| 34 | A tie between a declared name and a Local Value offers two column choices that lead to the same reading | Merge them into one choice, in the command bar's work on questions |
 | 35 | `defineSchema` accepts a numeric offset ("+05:30") where the spec says an IANA name | Reject it, so a schema that builds on one runtime can't throw on another |
-| 37 | An adapter may list fewer total functions than sum and average (`aggregationFunctions`), and the compiler can't see the list. "Average concentration" compiles ready and then ends unsupported, and so do the Yes of the average question and the Rank choice. Nothing applies | Add an optional `aggregationFunctions` to `CompileInput`, defaulting to sum and average, so these ask or drop the choice. It adds a field to a root export. Neither shipped adapter narrows the list |
 | G5 | What the Query Check holds a Data Query to: the four things spec 5.5 leaves to the Host (rows tied on every sort in any order; a count cut inside tied rows; an empty sort cell placed by the columns before it; text order checked only between texts of the letters A to Z), and its promise stopping at pairs | Keep them. Each wrong Data Query the rounds missed before these rules was either a right one under them or a class now closed; a check held to more would fail Hosts whose database is right |
 | G5 | An enum sorts by its values' IDs as text, ignoring case, on every grid, so a Host that sorts it in its declared order fails the check | Keep it for the check, which follows core. Whether GridCue should sort an enum in declared order is a reading change on every grid, for its own PR |
 
@@ -599,6 +587,23 @@ Decided by the owner on 2026-11-24, who took the lead's recommendation on each o
 | G6 | In AG Grid's menu an enum's text means a value's ID, or the one value whose label it is, in any case. A User types what the cell shows | Keep it. The matcher and the reader share one function, so the rows agree |
 | G6 | Two held-out menu models read other than their labels (held-27 on AG Grid 36, held-24), each keeping the rows the grid shows. The lead ruled both label errors rather than lower the bar of 0 misreads (section 11) | Keep the ruling. The regression test names both, so a third would fail it |
 | G6 | AG Grid sorts empty cells lowest, so ascending puts them first where `applyView` puts them last | Keep it, as 4.1 leaves it open and the Query Check accepts it. Matching core would be a one-line change in the sort comparator |
+
+Decided by the owner on 2026-11-25. Each decision is the lead's recommendation, except for PR 21, where the owner set the reading, and PR 28, where the owner added later work.
+
+| PR | Question | Decision |
+| --- | --- | --- |
+| 20 | `describeView` can't know the Host's input limit, which lives on the Controller | Add a `maxLength` option that defaults to 500 and that `ControllerState.view` fills in |
+| 20 | The spec doesn't say which text Tab replaces | The word from the last space before the caret to the caret; offer a completion only when the caret ends the word |
+| 20 | The `proposeView` bar says the applied view equals the saved one, and doesn't say that the ids of filters and filter groups are not compared | Say so in R1's plan: the reducer makes those ids, so a saved view's can never match |
+| 20 | The gate line says only live runs judge the live-only sets, and also that the Local Resolver runs every set | Say in the four bets PR 4 that the Local Resolver run covers every set, the live-only ones too, and fails on a wrong view among the results it resolves, as the table's row has it |
+| 21 | "Northgate and gain at or above $50k" asks "not either one", because of the "or" in "at or above" | Read "at or above" as greater than or equal to, and "at or below" as less than or equal to, so the "or" inside them never asks. It adds a ready reading |
+| 23 | Task 4.3 leaves the Next.js grid out of the count caption, which spec section 9 names | Name all three grids in the task |
+| 26 | A total kept per Revision goes stale when the Host's rows change | Drop the cache and count the total beside each plan's count |
+| 28 | "group by owner, then top 3 entries by amount" keeps the top 3 overall and shows them grouped, as the count's spec has it. The second held-out set's labeller would ask: it could mean 3 per owner (2 cases, in the same list) | Ask when a count is said after a grouping in one request. "Group by owner" on a view that already has a count stays ready. Later work, not yet planned, studies reading the order a request means from how it is phrased, such as "top 3 for each owner" beside "top 3 overall, grouped by owner" |
+| 32 | "balance over 100 without an advisor" asks how to compare | Read "without" there as "with no" is read. It adds a ready reading |
+| 33 | When the Row Noun is also a column's alias, "account number column" beside a term is dropped as the rows, and the request asks | Scope the drop to the Row Noun's own words. It adds a ready reading |
+| 34 | A tie between a declared name and a Local Value offers two column choices that lead to the same reading | Merge them into one choice, in the command bar's work on questions |
+| 37 | An adapter may list fewer total functions than sum and average (`aggregationFunctions`), and the compiler can't see the list. "Average concentration" compiles ready and then ends unsupported, and so do the Yes of the average question and the Rank choice. Nothing applies | Add an optional `aggregationFunctions` to `CompileInput`, defaulting to sum and average, so these ask or drop the choice. It adds a field to a root export. Neither shipped adapter narrows the list |
 
 Not changed now. Each is an edge: it ends in a question, a refusal or an error unless its row says otherwise, and none is reached by a fixture, an example or the Host test.
 
