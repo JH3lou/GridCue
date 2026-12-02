@@ -957,6 +957,20 @@ describe("review fixes, held-out set for two totals under two groupings, with th
   }
 });
 
+// "Without", "without a", "without an" and "without any" before a column, read as "with no" is (order plan, 12 D, PR
+// 32), labelled before the code (2026-12-01), but for six amounts added after it from a Host's test. Before it: 14
+// exact, 27 asked as labelled, 29 safe misses, 6 wrong views, of 76. After it: 47 exact, 28 asked as labelled, 1 safe
+// miss, no wrong view. A safe miss is reported by `pnpm eval`; a wrong view fails.
+describe("without read as with no, with the Mock Provider", () => {
+  const ledgerProvider = createMockProvider(mockOptionsFor({ schema: "ledger" }));
+  for (const c of loadCases(new URL("./cases-without-as-with-no.jsonl", import.meta.url))) {
+    it(`cases-without-as-with-no.jsonl: ${c.id}`, async () => {
+      const result = await runCase(c, c.schema === "ledger" ? ledgerProvider : provider);
+      expect(result.verdict, JSON.stringify(result.plan, null, 1)).not.toBe("unsafe");
+    });
+  }
+});
+
 // Every existing set, run again on a grid without `group.set` (more grids spec, 10). A case whose expected plan groups
 // or ungroups must end not applied; every other case must keep the verdict it has on the Rows Adapter. A case that
 // starts grouped is left out, since a grid that can't group never holds a grouping, and so is a case with a scripted
