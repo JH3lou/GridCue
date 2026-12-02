@@ -1906,3 +1906,17 @@
 {"file":"cases-review-fixes-totals-heldout.jsonl","id":"rft-control-03","lines":["Group by Advisor","Show the average of Concentration"],"notes":[]}
 {"file":"cases-review-fixes-totals-heldout.jsonl","id":"rft-control-04","lines":["Show the average of Concentration"],"notes":[]}
 {"file":"cases-review-fixes-totals-heldout.jsonl","id":"rft-control-06","lines":["Group by Owner","Show the average of Rate"],"notes":[]}
+{"file":"cases-row-noun-scope.jsonl","id":"rn-plural-label","lines":["Filter Market value above $1,000,000 (Large)"],"notes":[]}
+{"file":"cases-row-noun-scope.jsonl","id":"rn-rows-plural","lines":["Filter Market value above $1,000,000 (Large)"],"notes":[]}
+{"file":"cases-row-noun-scope.jsonl","id":"rn-rows-singular","lines":["Filter Market value above $1,000,000 (Large)"],"notes":[]}
+{"file":"cases-row-noun-scope.jsonl","id":"rn-rows-singular-bare","lines":["Filter Market value above $1,000,000 (Large)"],"notes":[]}
+{"file":"cases-row-noun-scope.jsonl","id":"rn-rows-plural-sort","lines":["Filter Market value above $1,000,000 (Large)","Sort by Market value, ascending"],"notes":[]}
+{"file":"cases-row-noun-scope.jsonl","id":"rn-rows-control","lines":["Filter Market value above $1,000,000 (Large)","Show Advisor"],"notes":[]}
+{"file":"cases-row-noun-scope.jsonl","id":"rn-rows-sort-by-column","lines":["Filter Market value above $1,000,000 (Large)","Sort by Account number, ascending"],"notes":[]}
+{"file":"cases-row-noun-scope.jsonl","id":"rn-starts-with-noun","lines":["Filter Market value above $1,000,000 (Large)","Show Registration type"],"notes":[]}
+{"file":"cases-row-noun-scope.jsonl","id":"rn-starts-with-noun-sort","lines":["Filter Market value above $1,000,000 (Large)","Sort by Registration type, ascending"],"notes":[]}
+{"file":"cases-row-noun-scope.jsonl","id":"rn-ledger-plural","lines":["Filter Amount above $10,000 (Material)","Show Entry number"],"notes":[]}
+{"file":"cases-row-noun-scope.jsonl","id":"rn-ledger-rows-singular","lines":["Filter Amount above $10,000 (Material)"],"notes":[]}
+{"file":"cases-row-noun-scope.jsonl","id":"rn-ledger-rows-plural","lines":["Filter Amount above $10,000 (Material)"],"notes":[]}
+{"file":"cases-row-noun-scope.jsonl","id":"rn-ledger-rows-sort","lines":["Filter Amount above $10,000 (Material)","Sort by Amount, ascending"],"notes":[]}
+{"file":"cases-row-noun-scope.jsonl","id":"rn-form","lines":["Show only rows where Advisor is empty","Show Account number"],"notes":[]}
