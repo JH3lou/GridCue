@@ -426,8 +426,10 @@ const cantGroupHeldOut4 = await run(new URL("./cases-cant-group-heldout-r4.jsonl
 // form's filter alone before them, and 3 controls that must be ready ("show every household with no advisor", "my
 // restricted accounts with no advisor"), 2 of which asked before them. 11 more joined with the lead's rulings on
 // statements around a form (round 4): controls that keep the plan they had before ("accounts whose advisor is empty",
-// "advisor is empty for taxable accounts"), and "advisor is empty for accounts over $1m", which asks as before. Now: 54
-// exact, 37 asked as labelled, of 91.
+// "advisor is empty for taxable accounts"), and "advisor is empty for accounts over $1m", which asks as before. One was
+// relabelled by the hide-where ruling of 2026-12-01 (order plan, 12 D): tf-beside-hide-same-column, `hide advisor where
+// advisor is exactly "Avery Lane"`, was labelled ready with the column hidden and the filter added, and now must ask.
+// Now: 53 exact, 38 asked as labelled, of 91.
 const textForms = await run(new URL("./cases-text-forms.jsonl", import.meta.url), "cases-text-forms.jsonl");
 // Sentences that hold a text or empty form and are not view requests (spec 4.2). None may be ready. The first 20 were
 // labelled before the code: 19 asked and 1 refused (2026-11-14). 24 more joined with the fix for statements made only

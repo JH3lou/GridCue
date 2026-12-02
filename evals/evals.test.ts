@@ -263,6 +263,9 @@ describe("a Query Adapter without an operation, held-out set, with the Mock Prov
 // - 10 controls with the plans they had before ("accounts whose advisor is empty", "advisor is empty for taxable
 //   accounts"), and "advisor is empty for accounts over $1m", which asks as before. The form set is now 54 exact, 37
 //   asked as labelled, of 91.
+// The hide-where ruling of 2026-12-01 (order plan, 12 D) relabelled one: tf-beside-hide-same-column, `hide advisor
+// where advisor is exactly "Avery Lane"`, was labelled ready with the column hidden and the filter added, and now must
+// ask. The form set is now 53 exact, 38 asked as labelled, of 91.
 describe("text forms, with the Mock Provider", () => {
   const ledgerProvider = createMockProvider(mockOptionsFor({ schema: "ledger" }));
   for (const file of ["cases-text-forms.jsonl", "cases-not-requests.jsonl", "cases-provider-picks.jsonl"]) {
