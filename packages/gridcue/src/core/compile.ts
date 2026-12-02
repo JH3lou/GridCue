@@ -952,8 +952,12 @@ export const compile = (c: CompileInput): ViewPlan => {
   // Parts that say "every row" of a view with no count and no filters: true only while the request adds no filter.
   const everyRowOfAll = new Set<number>();
   const canCount = lists("limit.set");
-  // Where the part being compiled starts in the plan: what an earlier part said sits before it.
+  // Where the part being compiled starts in the plan, and its index: what an earlier part said sits before it.
   let partStart = 0;
+  let partNow = -1;
+  // The last grouping "total X by Y" said that the view already had, so it put no `group.set` in the plan: where in the
+  // plan it was said, and in which part. It was still said, so a count after it asks as after any other grouping.
+  let groupingKept: { columnIds: readonly string[]; at: number; part: number } | undefined;
   // The part that set the plan's count, when a grouping an earlier part said was still in effect there. "Group by owner,
   // then top 3 entries by amount" may mean 3 for each owner, which a count never keeps, so it asks (order plan, section
   // 12 D). A count said first, or in the part that groups ("top 3 entries by amount, grouped by owner"), keeps the first
@@ -961,8 +965,11 @@ export const compile = (c: CompileInput): ViewPlan => {
   // that keeps no count, the count it would drop beside its sort asks too, as "show only the first 5 rows" does there.
   let countAfterGrouping: { part: number; count: number } | undefined;
   const groupedBeforePart = () => {
-    const lastLevel = operations.slice(0, partStart).findLast((o) => o.type === "group.set" || o.type === "view.reset");
-    return lastLevel?.type === "group.set" && lastLevel.columnIds.length > 0;
+    const at = operations.slice(0, partStart).findLastIndex((o) => o.type === "group.set" || o.type === "view.reset");
+    // A grouping said with no change, after the last grouping or reset in the plan, is the one in effect.
+    if (groupingKept && groupingKept.part !== partNow && groupingKept.at > at) return groupingKept.columnIds.length > 0;
+    const lastLevel = operations[at];
+    return at >= 0 && lastLevel?.type === "group.set" && lastLevel.columnIds.length > 0;
   };
   // One count per plan: a later one replaces an earlier one, which is then left unused and asked about (ADR 0019).
   const setCount = (count: number | null, part: number): ViewOperation => {
@@ -1133,6 +1140,7 @@ export const compile = (c: CompileInput): ViewPlan => {
         groupingSaid = { columnIds: said.columnIds, at: operations.length };
         if (JSON.stringify(viewSoFar().groupBy) === JSON.stringify(said.columnIds)) {
           alreadyShown = true;
+          groupingKept = { columnIds: said.columnIds, at: operations.length, part: clause.index };
           continue;
         }
         ownGroupings.add(said);
@@ -1327,6 +1335,7 @@ export const compile = (c: CompileInput): ViewPlan => {
       noteCant();
       compiling = clause.index;
       partStart = operations.length;
+      partNow = clause.index;
       const key = `c${clause.index}`;
       // View words come first (spec 4.1). A part read whole uses the reader's operations, and the provider's families
       // for it are ignored. A part not read goes on exactly as before.

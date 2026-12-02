@@ -526,6 +526,22 @@ describe("a count said after a grouping", () => {
     expect(cue.getState().status).toBe("ready");
   });
 
+  // "Total market value by advisor" on a view grouped by Advisor puts no `group.set` in the plan, but the grouping was
+  // still said before the count (review of PR 50).
+  it("asks when the grouping said first is the one the view already has", async () => {
+    for (const aggregations of [[], [{ columnId: "value", function: "sum" as const }]]) {
+      const adapter = createRowsAdapter({ schema, renders: ["totals"] });
+      adapter.setState((v) => ({ ...v, groupBy: ["advisor"], aggregations }));
+      const cue = createGridCue({ adapter, provider: mock });
+      await cue.propose("total market value by advisor, then top 3 by gain");
+      expect(cue.getState().status).toBe("needs_clarification");
+      expect(cue.getState().message).toBe(overall(3));
+      // Said after the count, it stays ready.
+      await cue.propose("top 3 by gain, then total market value by advisor");
+      expect(cue.getState().status).toBe("ready");
+    }
+  });
+
   // On a grid that keeps no count, "top 3 by gain" alone sorts with a note. Said after a grouping, it ends as "group by
   // advisor, then show only the first 3 rows" does there: the grid can't, and nothing applies.
   it("says a grid that keeps no count can't, and applies nothing", async () => {

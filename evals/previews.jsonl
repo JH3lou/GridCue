@@ -48,11 +48,13 @@
 {"file":"cases-count-after-grouping.jsonl","id":"cag-before-01","lines":["Sort by Amount, descending","Show only the first 3 rows","Group by Owner"],"notes":[]}
 {"file":"cases-count-after-grouping.jsonl","id":"cag-before-02","lines":["Sort by Amount, descending","Show only the first 3 rows","Group by Owner"],"notes":[]}
 {"file":"cases-count-after-grouping.jsonl","id":"cag-before-04","lines":["Show only the first 5 rows","Group by Category"],"notes":[]}
+{"file":"cases-count-after-grouping.jsonl","id":"cag-before-05","lines":["Sort by Unrealized gain, descending","Show only the first 3 rows","Show the total of Market value"],"notes":[]}
 {"file":"cases-count-after-grouping.jsonl","id":"cag-on-grouped-01","lines":["Sort by Amount, descending","Show only the first 3 rows"],"notes":[]}
 {"file":"cases-count-after-grouping.jsonl","id":"cag-on-grouped-02","lines":["Show only the first 5 rows"],"notes":[]}
 {"file":"cases-count-after-grouping.jsonl","id":"cag-on-counted-01","lines":["Group by Owner"],"notes":[]}
 {"file":"cases-count-after-grouping.jsonl","id":"cag-on-counted-02","lines":["Group by Custodian"],"notes":[]}
 {"file":"cases-count-after-grouping.jsonl","id":"cag-on-counted-03","lines":["Group by Owner, then Category"],"notes":[]}
+{"file":"cases-count-after-grouping.jsonl","id":"cag-on-counted-04","lines":["Show the total of Market value"],"notes":[]}
 {"file":"cases-count-after-grouping.jsonl","id":"cag-near-01","lines":["Clear grouping","Sort by Amount, descending","Show only the first 3 rows"],"notes":[]}
 {"file":"cases-count-after-grouping.jsonl","id":"cag-near-02","lines":["Group by Owner","Show every row"],"notes":[]}
 {"file":"cases-count-after-grouping.jsonl","id":"cag-near-03","lines":["Group by Owner","Sort by Amount, ascending"],"notes":[]}

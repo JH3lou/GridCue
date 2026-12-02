@@ -685,7 +685,9 @@ const reviewFixesTotalsHeldOut = await run(
 );
 // A count said after a grouping (order plan, section 12 D, the owner's ruling of 2026-11-25), labelled before the fix.
 // Before it: 12 exact, 6 asked as labelled, 1 safe miss, 8 wrong views, of 27. After it: 12 exact, 14 asked as labelled,
-// 1 safe miss, no wrong view. Its safe miss is reported, not failed; a wrong view fails.
+// 1 safe miss, no wrong view. The review added four requests with a "total X by Y" whose grouping the view already has:
+// two wrong views before, which now ask, and two that stay ready. Its safe miss is reported, not failed; a wrong view
+// fails.
 const countAfterGrouping = await run(new URL("./cases-count-after-grouping.jsonl", import.meta.url), "cases-count-after-grouping.jsonl");
 // An operation a Query Adapter's `without` removes (order plan, section 11), each case on a Query Adapter built with its
 // `without`, labelled before the code (2026-11-19). Before the code: 40 exact, 15 asked as labelled, 68 safe misses, 2
