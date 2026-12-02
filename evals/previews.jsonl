@@ -1943,3 +1943,50 @@
 {"file":"cases-at-or-above.jsonl","id":"aoa-ge-02","lines":["Filter Registration type to Trust","Filter Market value at or above $1,000,000"],"notes":[]}
 {"file":"cases-at-or-above.jsonl","id":"aoa-ge-03","lines":["Filter Category to Travel","Filter Amount at or below $500"],"notes":[]}
 {"file":"cases-at-or-above.jsonl","id":"aoa-ge-04","lines":["Filter Category to Travel","Filter Amount at or above $500"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-amount-01","lines":["Filter Market value above $100","Show only rows where Advisor is empty"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-amount-02","lines":["Filter Market value above $100","Show only rows where Advisor is empty"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-amount-03","lines":["Filter Market value above $1,000,000","Show only rows where Household is empty"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-amount-04","lines":["Filter Market value above $1,000,000","Show only rows where Advisor is empty"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-amount-05","lines":["Filter Unrealized gain below $0","Show only rows where Household is empty"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-amount-06","lines":["Filter Market value above $100","Show only rows where Advisor is empty"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-amount-07","lines":["Filter Market value above $100","Show only rows where Advisor is empty"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-amount-08","lines":["Filter Market value at or above $500,000","Show only rows where Custodian is empty"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-amount-09","lines":["Filter Concentration above 20%","Show only rows where Advisor is empty"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-amount-10","lines":["Filter Market value between $100 and $500","Show only rows where Advisor is empty"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-amount-11","lines":["Filter Market value above $100,000","Show only rows where Advisor is empty"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-amount-12","lines":["Filter Market value above $1,000,000","Show only rows where Advisor is empty"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-amount-13","lines":["Filter Market value above $100,000"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-and-01","lines":["Filter Registration type to Taxable","Filter Market value above $100","Show only rows where Advisor is empty"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-and-02","lines":["Filter Custodian to Northgate","Filter Market value above $100","Show only rows where Advisor is empty"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-and-03","lines":["Filter Market value above $100","Show only rows where Advisor is empty"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-and-04","lines":["Filter Market value above $100","Show only rows where Advisor is empty"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-and-05","lines":["Filter Market value above $100","Show only rows where Advisor is empty","Sort by Unrealized gain, ascending"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-and-06","lines":["Filter Custodian to Northgate","Filter Market value above $1,000,000","Show only rows where Advisor is empty"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-and-07","lines":["Show only rows where Restricted holdings is Yes","Filter Unrealized gain above $50,000","Show only rows where Household is empty"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-and-08","lines":["Filter Market value above $100","Show only rows where Advisor is empty","Show only rows where Household is empty"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-and-09","lines":["Filter Market value above $100","Show only rows where Advisor is empty"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-and-10","lines":["Filter Market value above $100","Show only rows where Advisor is empty"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-value-01","lines":["Filter Custodian to any of Harborline and Summit Trust"],"notes":["Rows with no Custodian are hidden too"]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-value-02","lines":["Filter Custodian to any of Harborline and Summit Trust","Filter Market value above $100"],"notes":["Rows with no Custodian are hidden too"]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-term-01","lines":["Filter Market value above $1,000,000 (Large)","Show only rows where Advisor is empty"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-term-03","lines":["Filter Concentration above 10% (Needs attention)","Show only rows where Restricted holdings is Yes (Needs attention)","Filter Unrealized gain above $50,000","Show only rows where Advisor is empty"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-verb-05","lines":["Group by Custodian"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-verb-06","lines":["Sort by Market value, ascending"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-negated-01","lines":["Filter Unrealized gain at or below $50,000"],"notes":["Rows with no Unrealized gain are hidden too"]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-negated-02","lines":["Filter Unrealized gain at or below $50,000"],"notes":["Rows with no Unrealized gain are hidden too"]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-negated-03","lines":["Filter Market value at or below $1,000,000"],"notes":["Rows with no Market value are hidden too"]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-negated-04","lines":["Filter Custodian to Northgate","Filter Unrealized gain at or below $50,000"],"notes":["Rows with no Unrealized gain are hidden too"]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-negated-05","lines":["Filter Unrealized gain at or below $50,000"],"notes":["Rows with no Unrealized gain are hidden too"]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-negated-06","lines":["Filter Unrealized gain at or below $50,000"],"notes":["Rows with no Unrealized gain are hidden too"]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-12a-01","lines":["Show only rows where Advisor is empty","Sort by Market value, ascending"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-12a-02","lines":["Show only rows where Advisor is empty","Sort by Market value, ascending"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-ledger-01","lines":["Filter Amount above $500","Show only rows where Counterparty is empty"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-ledger-02","lines":["Filter Amount above $100","Show only rows where Owner is empty"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-ledger-03","lines":["Filter Category to Travel","Filter Amount above $1,000","Show only rows where Counterparty is empty"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-ledger-04","lines":["Filter Rate above 5%","Show only rows where Category is empty"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-ledger-05","lines":["Filter Units above 10","Show only rows where Owner is empty"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-ledger-06","lines":["Filter Amount above $500","Show only rows where Booked is empty"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-ledger-07","lines":["Filter Category to any of Fees, Supplies, Services and Software","Filter Amount above $100"],"notes":["Rows with no Category are hidden too"]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-ledger-10","lines":["Filter Amount above $10,000 (Material)","Show only rows where Counterparty is empty"],"notes":[]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-ledger-12","lines":["Filter Amount at or below $500"],"notes":["Rows with no Amount are hidden too"]}
+{"file":"cases-without-as-with-no.jsonl","id":"wn-ledger-13","lines":["Filter Amount above $500","Show only rows where Counterparty is empty"],"notes":[]}

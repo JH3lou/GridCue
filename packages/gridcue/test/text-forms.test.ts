@@ -333,6 +333,37 @@ describe("the forms through the Controller, with the Mock Provider", () => {
     await reads("accounts with no gain over $50k", [["unrealized_gain", "lte", 50_000]]);
   });
 
+  it("“without a”, “without an” and “without any” read as “with no” (order plan, 12 D)", async () => {
+    // After an amount: "with no advisor" was ready, "without an advisor" asked how to compare.
+    await reads("value over 100 without an advisor", [
+      ["market_value", "gt", 100],
+      ["advisor_name", "isEmpty"],
+    ]);
+    await reads("value over 100k without an advisor", [
+      ["market_value", "gt", 100_000],
+      ["advisor_name", "isEmpty"],
+    ]);
+    await reads("value over 100 without any advisor", [
+      ["market_value", "gt", 100],
+      ["advisor_name", "isEmpty"],
+    ]);
+    await reads(
+      "amount over 500 without a counterparty",
+      [
+        ["amount", "gt", 500],
+        ["counterparty", "isEmpty"],
+      ],
+      undefined,
+      ledger,
+    );
+    // Before the column an amount compares: the complement, as with "no". It kept the rows above.
+    await reads("accounts without any gain over $50k", [["unrealized_gain", "lte", 50_000]]);
+    await reads("accounts without a gain over $50k", [["unrealized_gain", "lte", 50_000]]);
+    // Not a column after it: asks, as before.
+    await asks("value over 100 without a doubt", "I'm not sure how to compare with “100”. Try “over”, “under”, “at least”, or “exactly”.");
+    await notReady("value over 100 without a northgate");
+  });
+
   it("there is no advisor I trust: asks about “there” and “I”", async () => {
     await asks("there is no advisor I trust", placed("“there” and “i”"));
   });

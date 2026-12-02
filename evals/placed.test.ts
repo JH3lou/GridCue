@@ -66,6 +66,8 @@ const NEW_SETS = new Set([
   "cases-review-fixes-heldout.jsonl",
   "cases-review-fixes-heldout-r2.jsonl",
   "cases-review-fixes-totals-heldout.jsonl",
+  // Labelled for "without" read as "with no" (order plan, 12 D): most of its requests hold an empty form.
+  "cases-without-as-with-no.jsonl",
 ]);
 // Each holds a text form spec 5.2 reads. PR 1 labelled them to ask how to match; all but r2-ask-28 now expect the
 // spec's reading, and r2-ask-28 asks about "thanks", which the placed-words lists don't hold.

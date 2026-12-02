@@ -707,6 +707,12 @@ const queryWithout = await run(
 // a new filter replaces the one in place, ADR 0017, so it asks "This grid can't clear filters."): 22 exact, 55 asked as
 // labelled, 23 safe misses. Its safe misses are reported, not failed; a wrong view fails.
 const queryWithoutHeldOut = await run(new URL("./cases-query-without-heldout.jsonl", import.meta.url), "cases-query-without-heldout.jsonl");
+// "Without", "without a", "without an" and "without any" before a column, read as "with no" is (order plan, 12 D, PR
+// 32), labelled before the code (2026-12-01), but for six amounts added after it from a Host's test. Before it: 14
+// exact, 27 asked as labelled, 29 safe misses, 6 wrong views ("accounts without any gain over $50k" kept the rows over
+// $50k), of 76. After it: 47 exact, 28 asked as labelled, 1 safe miss, no wrong view. Its safe misses are reported,
+// not failed; a wrong view fails.
+const withoutAsWithNo = await run(new URL("./cases-without-as-with-no.jsonl", import.meta.url), "cases-without-as-with-no.jsonl");
 
 // Applying a view the user did not ask for is release-blocking with any provider.
 // With the Mock Provider every core case must match exactly, because its answers are deterministic.
@@ -774,6 +780,7 @@ const all = [
   atOrAbove,
   queryWithout,
   queryWithoutHeldOut,
+  withoutAsWithNo,
 ];
 const mockMustMatch = [
   core,
