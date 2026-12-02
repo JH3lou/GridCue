@@ -971,6 +971,20 @@ describe("totals a grid doesn't apply, with the Mock Provider", () => {
   }
 });
 
+// "At or above", "at or below", "greater than or equal to" and "less than or equal to" beside another filter (order
+// plan, section 12 D, PR 21): the "or" inside them never asks either-or. Labelled before the fix (2026-12-01), with real
+// either-ors beside the phrase that must still ask. On main: 8 exact, 36 asked, 21 of them where the owner's ruling
+// reads a ready plan. After the fix: 29 exact, 15 asked as labelled, no wrong view. Every case must match its label.
+describe("at or above beside another filter, with the Mock Provider", () => {
+  const ledgerProvider = createMockProvider(mockOptionsFor({ schema: "ledger" }));
+  for (const c of loadCases(new URL("./cases-at-or-above.jsonl", import.meta.url))) {
+    it(`cases-at-or-above.jsonl: ${c.id}`, async () => {
+      const result = await runCase(c, c.schema === "ledger" ? ledgerProvider : provider);
+      expect(result.verdict, JSON.stringify(result.plan, null, 1)).toMatch(/^(exact|safe_abstention|rejected)$/);
+    });
+  }
+});
+
 // Every existing set, run again on a grid without `group.set` (more grids spec, 10). A case whose expected plan groups
 // or ungroups must end not applied; every other case must keep the verdict it has on the Rows Adapter. A case that
 // starts grouped is left out, since a grid that can't group never holds a grouping, and so is a case with a scripted

@@ -29,6 +29,7 @@ import { type DeclaredName, type LocalValueRef, type LocalValuesPart, MAX_LOCAL_
 import { LEAVES_OUT, LITERAL_COLUMN_KINDS, type Mention } from "./mentions";
 import {
   type Clause,
+  comparisonSpans,
   directionBySize,
   directionFromSizeAlone,
   type Literal,
@@ -2560,7 +2561,7 @@ export const compile = (c: CompileInput): ViewPlan => {
           });
           // "Over $1m or at Northgate": filters always combine with "and", so either-or across columns is asked about.
           // "Northgate or Harborline" is one column, and one filter.
-          if (eitherAcrossColumns(clause.text, sides)) {
+          if (eitherAcrossColumns(clause, sides)) {
             clarifications.push({
               id: `${key}.either`,
               prompt: EITHER_PROMPT,
@@ -3869,11 +3870,23 @@ const KIND_WORDS: Record<string, string> = {
 const OR_QUALIFIER =
   / (?:so|more|less|above|below|over|under|higher|lower|greater|fewer|better|worse|thereabouts|equal)\b(?! ?(?:than )?[-−$\d])/y;
 const AMOUNT_TAIL = /\d ?(?:(?:k|thousand|mm|m|million|bn|b|billion) ?)?(?:(?:%|percent|dollars) ?)?$/;
+/**
+ * "At or above", "at or below", "greater than or equal to" and "less than or equal to", read before an amount as "at
+ * least" and "at most": their "or" joins no conditions.
+ */
+const AT_OR = /^(?:at or (?:above|below)|(?:greater|less) than or equal to)\b/i;
 /** Whether an "or" sits between two conditions on different columns: "value over $1m or gain over $50k". */
-const eitherAcrossColumns = (text: string, sides: ReadonlyArray<{ at: number; columnId: string }>): boolean => {
-  const bare = unquoted(text);
+const eitherAcrossColumns = (clause: Clause, sides: ReadonlyArray<{ at: number; columnId: string }>): boolean => {
+  const bare = unquoted(clause.text);
+  // "Northgate and gain at or above $50k" has no either-or in it. Only the words read as an amount's comparison are
+  // passed over: "at or above" with no amount after it, or with a negation before it, is not. "On or after" and "on or
+  // before" still ask.
+  const atOr = clause.literals
+    .flatMap((lit) => comparisonSpans(clause.text, lit, bare))
+    .filter((s) => AT_OR.test(bare.slice(s.start, s.end)));
   for (const m of bare.matchAll(/\bor\b/g)) {
     const at = m.index ?? 0;
+    if (atOr.some((s) => at > s.start && at < s.end)) continue;
     OR_QUALIFIER.lastIndex = at + 2;
     if (AMOUNT_TAIL.test(bare.slice(Math.max(0, at - 16), at)) && OR_QUALIFIER.test(bare)) continue;
     const left = sides
