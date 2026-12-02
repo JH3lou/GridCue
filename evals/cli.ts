@@ -682,9 +682,9 @@ const reviewFixesTotalsHeldOut = await run(
   new URL("./cases-review-fixes-totals-heldout.jsonl", import.meta.url),
   "cases-review-fixes-totals-heldout.jsonl",
 );
-// "At or above" and "at or below" beside another filter (order plan, section 12 D, PR 21), labelled before the fix
-// (2026-12-01). On main: 8 exact, 29 asked, 16 of them where the owner's ruling reads a ready plan. After the fix: 24
-// exact, 13 asked as labelled, no wrong view.
+// "At or above", "at or below", "greater than or equal to" and "less than or equal to" beside another filter (order
+// plan, section 12 D, PR 21), labelled before the fix (2026-12-01). On main: 8 exact, 36 asked, 21 of them where the
+// owner's ruling reads a ready plan. After the fix: 29 exact, 15 asked as labelled, no wrong view.
 const atOrAbove = await run(new URL("./cases-at-or-above.jsonl", import.meta.url), "cases-at-or-above.jsonl");
 // An operation a Query Adapter's `without` removes (order plan, section 11), each case on a Query Adapter built with its
 // `without`, labelled before the code (2026-11-19). Before the code: 40 exact, 15 asked as labelled, 68 safe misses, 2

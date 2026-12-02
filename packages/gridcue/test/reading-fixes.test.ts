@@ -993,6 +993,14 @@ describe("“or” between conditions", () => {
       ["value", "gte", 1_000_000],
       ["gain", "lte", 0],
     ]);
+    expect(filters((await propose("Northgate and gain greater than or equal to $50k")).plan?.operations)).toEqual([
+      ["custodian", "eq", "northgate"],
+      ["gain", "gte", 50_000],
+    ]);
+    expect(filters((await propose("Northgate and gain less than or equal to $50k")).plan?.operations)).toEqual([
+      ["custodian", "eq", "northgate"],
+      ["gain", "lte", 50_000],
+    ]);
   });
 
   it("still asks for a real “or” beside “at or above”", async () => {
@@ -1001,6 +1009,7 @@ describe("“or” between conditions", () => {
       "gain at or above $50k or Northgate",
       "market value at or above $1m or gain at or below $0",
       "accounts at Northgate or at or above $1m",
+      "Northgate or gain greater than or equal to $50k",
     ]) {
       const state = await propose(text);
       expect(state.status, text).toBe("needs_clarification");

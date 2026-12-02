@@ -1930,3 +1930,8 @@
 {"file":"cases-at-or-above.jsonl","id":"aoa-after-04","lines":["Filter Custodian to Northgate","Filter Unrealized gain at or below $50,000"],"notes":[]}
 {"file":"cases-at-or-above.jsonl","id":"aoa-after-05","lines":["Filter Custodian to Northgate","Filter Market value at or above $1,000,000"],"notes":[]}
 {"file":"cases-at-or-above.jsonl","id":"aoa-after-06","lines":["Filter Custodian to Northgate","Filter Unrealized gain at or above $50,000"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-near-04","lines":["Filter Custodian to Northgate","Filter Unrealized gain at or above $50,000"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-ge-01","lines":["Filter Custodian to Northgate","Filter Unrealized gain at or below $50,000"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-ge-02","lines":["Filter Registration type to Trust","Filter Market value at or above $1,000,000"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-ge-03","lines":["Filter Category to Travel","Filter Amount at or below $500"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-ge-04","lines":["Filter Category to Travel","Filter Amount at or above $500"],"notes":[]}

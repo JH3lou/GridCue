@@ -3840,13 +3840,17 @@ const KIND_WORDS: Record<string, string> = {
 const OR_QUALIFIER =
   / (?:so|more|less|above|below|over|under|higher|lower|greater|fewer|better|worse|thereabouts|equal)\b(?! ?(?:than )?[-−$\d])/y;
 const AMOUNT_TAIL = /\d ?(?:(?:k|thousand|mm|m|million|bn|b|billion) ?)?(?:(?:%|percent|dollars) ?)?$/;
-/** "At or above" and "at or below", read before an amount as "at least" and "at most": their "or" joins no conditions. */
-const AT_OR = /^at or (?:above|below)\b/i;
+/**
+ * "At or above", "at or below", "greater than or equal to" and "less than or equal to", read before an amount as "at
+ * least" and "at most": their "or" joins no conditions.
+ */
+const AT_OR = /^(?:at or (?:above|below)|(?:greater|less) than or equal to)\b/i;
 /** Whether an "or" sits between two conditions on different columns: "value over $1m or gain over $50k". */
 const eitherAcrossColumns = (clause: Clause, sides: ReadonlyArray<{ at: number; columnId: string }>): boolean => {
   const bare = unquoted(clause.text);
   // "Northgate and gain at or above $50k" has no either-or in it. Only the words read as an amount's comparison are
-  // passed over: "at or above" with no amount after it, or with a negation before it, is not.
+  // passed over: "at or above" with no amount after it, or with a negation before it, is not. "On or after" and "on or
+  // before" still ask.
   const atOr = clause.literals
     .flatMap((lit) => comparisonSpans(clause.text, lit, bare))
     .filter((s) => AT_OR.test(bare.slice(s.start, s.end)));

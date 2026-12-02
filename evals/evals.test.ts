@@ -957,10 +957,10 @@ describe("review fixes, held-out set for two totals under two groupings, with th
   }
 });
 
-// "At or above" and "at or below" beside another filter (order plan, section 12 D, PR 21): the "or" inside them never asks
-// either-or. Labelled before the fix (2026-12-01), with real either-ors beside the phrase that must still ask. On main:
-// 8 exact, 29 asked, 16 of them where the owner's ruling reads a ready plan. After the fix: 24 exact, 13 asked as
-// labelled, no wrong view. Every case must match its label.
+// "At or above", "at or below", "greater than or equal to" and "less than or equal to" beside another filter (order
+// plan, section 12 D, PR 21): the "or" inside them never asks either-or. Labelled before the fix (2026-12-01), with real
+// either-ors beside the phrase that must still ask. On main: 8 exact, 36 asked, 21 of them where the owner's ruling
+// reads a ready plan. After the fix: 29 exact, 15 asked as labelled, no wrong view. Every case must match its label.
 describe("at or above beside another filter, with the Mock Provider", () => {
   const ledgerProvider = createMockProvider(mockOptionsFor({ schema: "ledger" }));
   for (const c of loadCases(new URL("./cases-at-or-above.jsonl", import.meta.url))) {
