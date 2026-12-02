@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- "At or above" and "at or below" before an amount no longer ask "not either one" beside another filter: "Northgate and gain at or above $50k" filters both. A real "or" between two filters still asks.
+
 ## 0.3.0 (2026-11-25)
 
 **AG Grid Community adapter** (ADR 0033)

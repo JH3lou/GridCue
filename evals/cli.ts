@@ -682,6 +682,10 @@ const reviewFixesTotalsHeldOut = await run(
   new URL("./cases-review-fixes-totals-heldout.jsonl", import.meta.url),
   "cases-review-fixes-totals-heldout.jsonl",
 );
+// "At or above" and "at or below" beside another filter (order plan, section 12 D, PR 21), labelled before the fix
+// (2026-12-01). On main: 8 exact, 29 asked, 16 of them where the owner's ruling reads a ready plan. After the fix: 24
+// exact, 13 asked as labelled, no wrong view.
+const atOrAbove = await run(new URL("./cases-at-or-above.jsonl", import.meta.url), "cases-at-or-above.jsonl");
 // An operation a Query Adapter's `without` removes (order plan, section 11), each case on a Query Adapter built with its
 // `without`, labelled before the code (2026-11-19). Before the code: 40 exact, 15 asked as labelled, 68 safe misses, 2
 // wrong views by their labels, of 125. After it: 40 exact, 71 asked as labelled, 12 safe misses, 2 wrong views by their
@@ -762,6 +766,7 @@ const all = [
   reviewFixesHeldOut,
   reviewFixesHeldOut2,
   reviewFixesTotalsHeldOut,
+  atOrAbove,
   queryWithout,
   queryWithoutHeldOut,
 ];
@@ -777,6 +782,7 @@ const mockMustMatch = [
   notRequestsHeldOut,
   providerPicksHeldOut,
   viewWords,
+  atOrAbove,
 ];
 // The TanStack run, after every Rows Adapter set, so the TanStack count path is in the gate (operation set spec,
 // section 10). It prints one totals line, and a line for each case that fails. With `--live` it would ask the model

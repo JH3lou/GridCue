@@ -983,6 +983,30 @@ describe("“or” between conditions", () => {
     ]);
     expect(filters((await propose("market value $1m or more")).plan?.operations)).toEqual([["value", "gte", 1_000_000]]);
   });
+
+  it("reads “at or above” and “at or below” as one comparison, never as either-or", async () => {
+    expect(filters((await propose("Northgate and gain at or above $50k")).plan?.operations)).toEqual([
+      ["custodian", "eq", "northgate"],
+      ["gain", "gte", 50_000],
+    ]);
+    expect(filters((await propose("market value at or above $1m and gain at or below $0")).plan?.operations)).toEqual([
+      ["value", "gte", 1_000_000],
+      ["gain", "lte", 0],
+    ]);
+  });
+
+  it("still asks for a real “or” beside “at or above”", async () => {
+    for (const text of [
+      "Northgate or gain at or above $50k",
+      "gain at or above $50k or Northgate",
+      "market value at or above $1m or gain at or below $0",
+      "accounts at Northgate or at or above $1m",
+    ]) {
+      const state = await propose(text);
+      expect(state.status, text).toBe("needs_clarification");
+      expect(state.message, text).toBe(either);
+    }
+  });
 });
 
 describe("a part that clears", () => {
