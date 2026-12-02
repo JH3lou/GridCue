@@ -957,6 +957,20 @@ describe("review fixes, held-out set for two totals under two groupings, with th
   }
 });
 
+// Totals on a grid whose adapter applies fewer total functions than a sum and an average (ADR 0029; order plan, section
+// 12 D, PR 37), labelled before the code, with near-misses on grids that apply a sum, an average or both. Before the
+// code (2026-12-01), with the Mock Provider: 8 exact, 5 asked as labelled, 15 safe misses (9 ready plans that ended
+// unsupported at validation, 3 questions that offered "Yes" or a "Yes" that would end there, 3 that offered a ranking
+// the grid can't show), no wrong view, of 28. After it: 8 exact, 20 asked as labelled. Every case must match its label.
+describe("totals a grid doesn't apply, with the Mock Provider", () => {
+  for (const c of loadCases(new URL("./cases-total-functions.jsonl", import.meta.url))) {
+    it(`cases-total-functions.jsonl: ${c.id}`, async () => {
+      const result = await runCase(c, provider);
+      expect(result.verdict, JSON.stringify(result.plan, null, 1)).toMatch(/^(exact|safe_abstention|rejected)$/);
+    });
+  }
+});
+
 // Every existing set, run again on a grid without `group.set` (more grids spec, 10). A case whose expected plan groups
 // or ungroups must end not applied; every other case must keep the verdict it has on the Rows Adapter. A case that
 // starts grouped is left out, since a grid that can't group never holds a grouping, and so is a case with a scripted

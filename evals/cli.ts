@@ -682,6 +682,10 @@ const reviewFixesTotalsHeldOut = await run(
   new URL("./cases-review-fixes-totals-heldout.jsonl", import.meta.url),
   "cases-review-fixes-totals-heldout.jsonl",
 );
+// Totals on a grid whose adapter applies fewer total functions than a sum and an average (ADR 0029; order plan, section
+// 12 D, PR 37), labelled before the code (2026-12-01). Before it: 8 exact, 5 asked as labelled, 15 safe misses, no
+// wrong view, of 28. After it: 8 exact, 20 asked as labelled. A safe miss here fails, as in the main set.
+const totalFunctions = await run(new URL("./cases-total-functions.jsonl", import.meta.url), "cases-total-functions.jsonl");
 // An operation a Query Adapter's `without` removes (order plan, section 11), each case on a Query Adapter built with its
 // `without`, labelled before the code (2026-11-19). Before the code: 40 exact, 15 asked as labelled, 68 safe misses, 2
 // wrong views by their labels, of 125. After it: 40 exact, 71 asked as labelled, 12 safe misses, 2 wrong views by their
@@ -762,6 +766,7 @@ const all = [
   reviewFixesHeldOut,
   reviewFixesHeldOut2,
   reviewFixesTotalsHeldOut,
+  totalFunctions,
   queryWithout,
   queryWithoutHeldOut,
 ];
@@ -777,6 +782,7 @@ const mockMustMatch = [
   notRequestsHeldOut,
   providerPicksHeldOut,
   viewWords,
+  totalFunctions,
 ];
 // The TanStack run, after every Rows Adapter set, so the TanStack count path is in the gate (operation set spec,
 // section 10). It prints one totals line, and a line for each case that fails. With `--live` it would ask the model

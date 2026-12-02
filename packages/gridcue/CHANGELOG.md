@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `CompileInput` takes an optional `aggregationFunctions`, a sum and an average when left out, and the Controller passes the adapter's. On a grid whose adapter applies fewer total functions, "average concentration" asks "This grid can't show the average of Concentration." with no choices instead of ending unsupported after its Preview, and a question no longer offers "Yes" to an average or a ranking by a total the grid can't show.
+
 ## 0.3.0 (2026-11-25)
 
 **AG Grid Community adapter** (ADR 0033)
