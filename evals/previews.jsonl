@@ -932,6 +932,14 @@
 {"file":"cases-text-forms.jsonl","id":"tf-r4-accounts-where-the-advisor-is-missing","lines":["Show only rows where Advisor is empty"],"notes":[]}
 {"file":"cases-text-forms.jsonl","id":"tf-r4-the-advisor-is-missing","lines":["Show only rows where Advisor is empty"],"notes":[]}
 {"file":"cases-text-forms.jsonl","id":"tf-r4-entries-that-have-a-category-ledger","lines":["Show only rows where Category is not empty"],"notes":[]}
+{"file":"cases-total-functions.jsonl","id":"tf-sum-near-total-market-value","lines":["Show the total of Market value"],"notes":[]}
+{"file":"cases-total-functions.jsonl","id":"tf-sum-near-total-by-advisor","lines":["Group by Advisor","Show the total of Market value"],"notes":[]}
+{"file":"cases-total-functions.jsonl","id":"tf-sum-near-sum-of-gain","lines":["Show the total of Unrealized gain"],"notes":[]}
+{"file":"cases-total-functions.jsonl","id":"tf-sum-near-group-then-total","lines":["Group by Advisor","Show the total of Market value"],"notes":[]}
+{"file":"cases-total-functions.jsonl","id":"tf-sum-near-remove-totals","lines":["Remove the totals"],"notes":[]}
+{"file":"cases-total-functions.jsonl","id":"tf-avg-near-average-concentration","lines":["Show the average of Concentration"],"notes":[]}
+{"file":"cases-total-functions.jsonl","id":"tf-both-near-average-concentration","lines":["Show the average of Concentration"],"notes":[]}
+{"file":"cases-total-functions.jsonl","id":"tf-default-near-average-concentration","lines":["Show the average of Concentration"],"notes":[]}
 {"file":"cases-view-words.jsonl","id":"vw-pin-account-number","lines":["Pin Account number to the start"],"notes":[]}
 {"file":"cases-view-words.jsonl","id":"vw-pin-column-left","lines":["Pin Account number to the start"],"notes":[]}
 {"file":"cases-view-words.jsonl","id":"vw-pin-right","lines":["Pin Market value to the end"],"notes":[]}

@@ -83,6 +83,12 @@ export interface EvalCase {
    */
   renders?: Array<"pinning" | "density" | "totals">;
   /**
+   * With `renders` that holds "totals": runs on a grid whose adapter lists these in `aggregationFunctions`, as a Host's
+   * adapter that applies fewer total functions than a sum and an average says it (ADR 0029). Its other capabilities are
+   * the adapter's own. A case without it runs on a grid that applies both, as before.
+   */
+  aggregationFunctions?: Array<"sum" | "avg">;
+  /**
    * With `renders`: what the same request must read on a grid without it, where that is not derived from `expect`. One
    * kind of case needs it (order plan, section 11): words that are a pin or density form but for a name of the Host's
    * ("compact view" where the Host names a size class Compact). On a grid that draws density they are in doubt and
@@ -287,6 +293,15 @@ const withoutGrouping = <A extends GridAdapter>(adapter: A): A => ({
     const capabilities = adapter.getCapabilities();
     return { ...capabilities, operations: capabilities.operations.filter((op) => op !== "group.set") };
   },
+});
+
+/**
+ * A grid that applies only `functions` among the totals, built as a Host would build one: the adapter with
+ * `aggregationFunctions` in its capabilities. Everything else is the adapter's own.
+ */
+const withTotalFunctions = <A extends GridAdapter>(adapter: A, functions: NonNullable<EvalCase["aggregationFunctions"]>): A => ({
+  ...adapter,
+  getCapabilities: () => ({ ...adapter.getCapabilities(), aggregationFunctions: [...functions] }),
 });
 
 /** The House Terms a case runs with: its schema's declared terms when it says `terms: true`, else none. */
@@ -589,7 +604,8 @@ export const runCase = async (
     if (c.state) rows.setState((view) => ({ ...view, ...c.state }));
     grid = rows;
   }
-  const adapter = c.grid === "no-group" && options.adapter !== "query" && !c.without ? withoutGrouping(grid) : grid;
+  const ungrouped = c.grid === "no-group" && options.adapter !== "query" && !c.without ? withoutGrouping(grid) : grid;
+  const adapter = c.aggregationFunctions ? withTotalFunctions(ungrouped, c.aggregationFunctions) : ungrouped;
   const answer = c.providerAnswer;
   // A case with values reads its schema's Local Values; it throws for a schema that has none.
   const localValues = localValuesFor(c);
@@ -717,8 +733,11 @@ export const CANT_PROMPTS = {
   "aggregation.set": "This grid can't show totals.",
 } as const;
 
-/** A question only a grid that shows totals asks: "Concentration can't be totalled. Show its average instead?" */
-const TOTALS_QUESTION = /can't be totalled\./;
+/**
+ * A question only a grid that shows totals asks: "Concentration can't be totalled. Show its average instead?", and on
+ * one that applies fewer total functions, "This grid can't show the average of Concentration." (ADR 0029).
+ */
+const TOTALS_QUESTION = /can't be totalled\.|^This grid can't show the (?:total|average) of /;
 /** A choice only a grid that shows totals offers: "Rank households by total Market value" (operation set spec, 5.4). */
 const TOTALS_CHOICE = /^Rank .+ by (?:total|average) /;
 
