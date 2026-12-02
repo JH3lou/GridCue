@@ -1906,3 +1906,49 @@
 {"file":"cases-review-fixes-totals-heldout.jsonl","id":"rft-control-03","lines":["Group by Advisor","Show the average of Concentration"],"notes":[]}
 {"file":"cases-review-fixes-totals-heldout.jsonl","id":"rft-control-04","lines":["Show the average of Concentration"],"notes":[]}
 {"file":"cases-review-fixes-totals-heldout.jsonl","id":"rft-control-06","lines":["Group by Owner","Show the average of Rate"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-number-01","lines":["Hide Concentration","Filter Market value above $1,000,000"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-number-02","lines":["Hide Advisor","Filter Unrealized gain below $0"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-number-03","lines":["Hide Concentration","Filter Unrealized gain below $0"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-number-04","lines":["Hide Restricted holdings","Filter Market value above $1,000,000"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-number-05","lines":["Hide Concentration","Filter Market value above $1,000,000"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-number-06","lines":["Hide Concentration","Filter Concentration above 30%"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-number-07","lines":["Hide Rate","Filter Amount below $100"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-number-08","lines":["Hide Counterparty","Filter Amount above $1,000"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-enum-01","lines":["Hide Advisor","Filter Custodian to Northgate"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-enum-02","lines":["Hide Concentration","Filter Registration type to Trust"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-enum-03","lines":["Hide Advisor","Filter Custodian to Northgate"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-enum-04","lines":["Hide Concentration","Filter Custodian to any of Harborline and Summit Trust"],"notes":["Rows with no Custodian are hidden too"]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-enum-05","lines":["Hide Concentration","Filter Registration type to Taxable"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-enum-06","lines":["Hide Concentration","Show only rows where Restricted holdings is Yes"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-enum-07","lines":["Hide Counterparty","Filter Category to Travel"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-enum-08","lines":["Hide Rate","Filter Category to Travel"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-enum-09","lines":["Hide Counterparty","Filter Category to Travel"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-enum-10","lines":["Hide Amount","Show only rows where Cleared is Yes"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-text-01","lines":["Hide Advisor","Filter Household containing “alder”"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-text-02","lines":["Hide Custodian","Filter Advisor containing “lane”"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-text-03","lines":["Hide Household","Show only rows where Advisor is empty"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-text-04","lines":["Hide Advisor","Show only rows where Advisor is empty"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-text-05","lines":["Hide Custodian","Filter Advisor to exactly “Avery Lane”"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-text-06","lines":["Hide Owner","Filter Counterparty starting with “cedar”"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-text-07","lines":["Hide Owner","Show only rows where Counterparty is empty"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-shape-01","lines":["Hide Concentration","Filter Market value above $1,000,000"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-shape-02","lines":["Hide Concentration","Filter Market value above $1,000,000"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-shape-03","lines":["Hide Advisor and Custodian","Filter Market value above $1,000,000"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-shape-04","lines":["Hide Concentration","Filter Market value above $1,000,000","Sort by Unrealized gain, ascending"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-shape-05","lines":["Sort by Unrealized gain, ascending","Hide Concentration","Filter Market value above $1,000,000"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-shape-06","lines":["Hide Unrealized gain","Filter Unrealized gain below $0"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-column-01","lines":["Hide Concentration"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-column-02","lines":["Hide Concentration"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-column-03","lines":["Hide Rate"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-column-04","lines":["Hide Concentration","Filter Market value above $1,000,000"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-column-05","lines":["Hide Concentration","Filter Market value above $1,000,000"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-column-06","lines":["Filter Advisor to exactly “avery lane”","Hide Advisor"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-column-07","lines":["Hide Advisor","Filter Advisor to exactly “avery lane”"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-column-08","lines":["Filter Amount above $500","Hide Units"],"notes":[]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-rows-01","lines":["Filter Market value at or below $1,000,000"],"notes":["Rows with no Market value are hidden too"]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-rows-02","lines":["Filter Market value at or below $1,000,000"],"notes":["Rows with no Market value are hidden too"]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-rows-03","lines":["Filter Market value at or below $1,000,000"],"notes":["Rows with no Market value are hidden too"]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-rows-04","lines":["Filter Market value at or below $1,000,000"],"notes":["Rows with no Market value are hidden too"]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-rows-05","lines":["Filter Amount at or above $100"],"notes":["Rows with no Amount are hidden too"]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-rows-06","lines":["Filter Amount at or above $100"],"notes":["Rows with no Amount are hidden too"]}
+{"file":"cases-hide-column-where.jsonl","id":"hcw-show-only-01","lines":["Filter Market value above $1,000,000"],"notes":[]}
