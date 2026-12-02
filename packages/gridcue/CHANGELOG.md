@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Beside a House Term or another filter GridCue's code reads, only the `rowNoun`'s own words are read as the rows. A longer name of the column that holds it as an alias is that column: "show the account number column for large accounts" shows Account number, where it asked.
+
 ## 0.3.0 (2026-11-25)
 
 **AG Grid Community adapter** (ADR 0033)
