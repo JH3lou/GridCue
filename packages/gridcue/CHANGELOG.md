@@ -6,6 +6,7 @@
 - "At or above", "at or below", "greater than or equal to" and "less than or equal to" before an amount no longer ask "not either one" beside another filter: "Northgate and gain at or above $50k" filters both. A real "or" between two filters still asks.
 - "Without a", "without an" and "without any" before a column are read as "with no" is: "balance over 100 without an advisor" is ready where it asked how to compare, and "accounts without any gain over $50k" (or "without gain", "without a gain") keeps the rows at or below $50,000, where it kept the rows above.
 - Beside a House Term or another filter GridCue's code reads, only the `rowNoun`'s own words are read as the rows. A longer name of the column that holds it as an alias is that column: "show the account number column for large accounts" shows Account number, where it asked.
+- A count said after a grouping in one request ("group by owner, then top 3 entries by amount") asks "Keep the first 3 rows overall, then group them? GridCue can't keep the first 3 in each group.", with the one choice "Keep the first 3 overall", where it was ready. On a grid that keeps no count it says "This grid can't show only the first 3 rows.", where it grouped and sorted with a note. A count said first ("top 3 entries by amount, grouped by owner"), a count on a grouped view, and a grouping on a counted view stay ready.
 
 ## 0.3.0 (2026-11-25)
 

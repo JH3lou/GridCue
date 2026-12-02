@@ -27,7 +27,8 @@ import { loadPreviews, previewOf } from "./previews";
 // Their round 2 (`cases-totals-heldout-r2.jsonl`) joined after that fix, so its Previews were recorded then, as the
 // code gave them. The set for a Query Adapter's `without` (`cases-query-without.jsonl`) joined with its code, each case
 // on a Query Adapter built with its `without`, so its Previews were recorded then, as the code gave them. So were those
-// of its held-out set (`cases-query-without-heldout.jsonl`), which joined after the code.
+// of its held-out set (`cases-query-without-heldout.jsonl`), which joined after the code. The set for a count said after
+// a grouping (`cases-count-after-grouping.jsonl`) joined with its fix, so its Previews were recorded then too.
 //
 // None of the changes rewords a Preview line a request had before, but for dates: spec 5.5 and section 9 reword every
 // date filter's line ("Filter Opened above “2026-01-31”" is "Filter Opened after 2026-01-31"), and seven recorded
@@ -414,6 +415,10 @@ const CHANGED: Record<string, Now> = {
   // "show the account numbers for large accounts" dropped "account numbers" with the rows and filtered alone, which
   // would leave a hidden Account number column hidden. Its plan has no change for those words, so it now asks.
   "cases-row-noun-scope.jsonl: rn-plural-label": null,
+  // A count said after a grouping kept the first rows of the whole view, grouped, where the User may have meant the first
+  // rows of each group. It now asks (order plan, section 12 D, the owner's ruling of 2026-11-25).
+  "cases-review-fixes-heldout-r2.jsonl: rf2-count-then-group-07": null,
+  "cases-review-fixes-heldout-r2.jsonl: rf2-count-then-group-08": null,
 };
 
 /** A listed Preview as `previewOf` gives it. */

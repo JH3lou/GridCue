@@ -666,8 +666,9 @@ const totalsHeldOut3 = await run(new URL("./cases-totals-heldout-r3.jsonl", impo
 // reported, not failed; a wrong view fails.
 const reviewFixesHeldOut = await run(new URL("./cases-review-fixes-heldout.jsonl", import.meta.url), "cases-review-fixes-heldout.jsonl");
 // The second held-out set for the review fixes, labelled blind, and first run after the third repair of pull request 21
-// (2026-11-19), once: 28 exact, 20 asked as labelled, 1 safe miss, 8 wrong views, of 57. The 8 are
-// REVIEW_R2_FOR_THE_OWNER, the owner's decisions: they are reported, not failed; any other wrong view fails. Its safe
+// (2026-11-19), once: 28 exact, 20 asked as labelled, 1 safe miss, 8 wrong views, of 57. The 8 were
+// REVIEW_R2_FOR_THE_OWNER, the owner's decisions: they are reported, not failed; any other wrong view fails. After the
+// owner's ruling on a count said after a grouping (2026-11-25), two of them ask as labelled and left the list. Its safe
 // misses are reported, not failed.
 const reviewFixesHeldOut2 = await run(
   new URL("./cases-review-fixes-heldout-r2.jsonl", import.meta.url),
@@ -690,6 +691,10 @@ const totalFunctions = await run(new URL("./cases-total-functions.jsonl", import
 // plan, section 12 D, PR 21), labelled before the fix (2026-12-01). On main: 8 exact, 36 asked, 21 of them where the
 // owner's ruling reads a ready plan. After the fix: 29 exact, 15 asked as labelled, no wrong view.
 const atOrAbove = await run(new URL("./cases-at-or-above.jsonl", import.meta.url), "cases-at-or-above.jsonl");
+// A count said after a grouping (order plan, section 12 D, the owner's ruling of 2026-11-25), labelled before the fix.
+// Before it: 12 exact, 6 asked as labelled, 1 safe miss, 8 wrong views, of 27. After it: 12 exact, 14 asked as labelled,
+// 1 safe miss, no wrong view. Its safe miss is reported, not failed; a wrong view fails.
+const countAfterGrouping = await run(new URL("./cases-count-after-grouping.jsonl", import.meta.url), "cases-count-after-grouping.jsonl");
 // An operation a Query Adapter's `without` removes (order plan, section 11), each case on a Query Adapter built with its
 // `without`, labelled before the code (2026-11-19). Before the code: 40 exact, 15 asked as labelled, 68 safe misses, 2
 // wrong views by their labels, of 125. After it: 40 exact, 71 asked as labelled, 12 safe misses, 2 wrong views by their
@@ -778,6 +783,7 @@ const all = [
   reviewFixesTotalsHeldOut,
   totalFunctions,
   atOrAbove,
+  countAfterGrouping,
   queryWithout,
   queryWithoutHeldOut,
   withoutAsWithNo,

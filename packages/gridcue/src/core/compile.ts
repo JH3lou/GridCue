@@ -981,8 +981,21 @@ export const compile = (c: CompileInput): ViewPlan => {
   // Parts that say "every row" of a view with no count and no filters: true only while the request adds no filter.
   const everyRowOfAll = new Set<number>();
   const canCount = lists("limit.set");
+  // Where the part being compiled starts in the plan: what an earlier part said sits before it.
+  let partStart = 0;
+  // The part that set the plan's count, when a grouping an earlier part said was still in effect there. "Group by owner,
+  // then top 3 entries by amount" may mean 3 for each owner, which a count never keeps, so it asks (order plan, section
+  // 12 D). A count said first, or in the part that groups ("top 3 entries by amount, grouped by owner"), keeps the first
+  // rows of the whole view, as the count's spec has it, and doesn't ask. Nor does a grouping on a counted view. On a grid
+  // that keeps no count, the count it would drop beside its sort asks too, as "show only the first 5 rows" does there.
+  let countAfterGrouping: { part: number; count: number } | undefined;
+  const groupedBeforePart = () => {
+    const lastLevel = operations.slice(0, partStart).findLast((o) => o.type === "group.set" || o.type === "view.reset");
+    return lastLevel?.type === "group.set" && lastLevel.columnIds.length > 0;
+  };
   // One count per plan: a later one replaces an earlier one, which is then left unused and asked about (ADR 0019).
   const setCount = (count: number | null, part: number): ViewOperation => {
+    countAfterGrouping = count !== null && groupedBeforePart() ? { part, count } : undefined;
     const earlier = operations.findIndex((o) => o.type === "limit.set");
     if (earlier >= 0) operations.splice(earlier, 1);
     const op: ViewOperation = { type: "limit.set", count };
@@ -1342,6 +1355,7 @@ export const compile = (c: CompileInput): ViewPlan => {
       placeTail();
       noteCant();
       compiling = clause.index;
+      partStart = operations.length;
       const key = `c${clause.index}`;
       // View words come first (spec 4.1). A part read whole uses the reader's operations, and the provider's families
       // for it are ignored. A part not read goes on exactly as before.
@@ -2791,6 +2805,7 @@ export const compile = (c: CompileInput): ViewPlan => {
           evidence.push({ key: `dropped:${key}.limit`, selectedId: String(clause.limit), confidence: 1, source: "host" });
           droppedCountAt = operations.length;
           countPart = clause.index;
+          countAfterGrouping = groupedBeforePart() ? { part: clause.index, count: clause.limit } : undefined;
         }
       }
       // G2. The provider proposes, code decides (AGENTS.md): a plan is never ready with fewer clears than the clear
@@ -3058,6 +3073,29 @@ export const compile = (c: CompileInput): ViewPlan => {
       note(asks.clarification.id, answer, 1, "user");
     } else if (asks) {
       clarifications.push(asks.clarification);
+      status = "needs_clarification";
+    }
+  }
+  // A count said after a grouping, on a view the plan leaves grouped (order plan, section 12 D): the User may mean the
+  // first rows in each group, which GridCue can't keep. The question says what it can do, and its one choice keeps the
+  // plan as it is: the first rows of the whole view, grouped. On a grid that keeps no count, it says the grid can't.
+  if (status === "ready" && countAfterGrouping !== undefined && lists("group.set")) {
+    const { part, count } = countAfterGrouping;
+    const id = `c${part}.count.grouped`;
+    const grouped = applyOperations(c.state, operations, { ...c.state, ...c.defaultState }).groupBy.length > 0;
+    if (grouped && !canCount) {
+      clarifications.push(cantQuestion(part, { type: "limit.set", count }));
+      status = "needs_clarification";
+    } else if (grouped && answers[id] === "overall") note(id, "overall", 1, "user");
+    else if (grouped) {
+      const one = count === 1;
+      const first = one ? "first row" : `first ${countWords(count)}`;
+      clarifications.push({
+        id,
+        prompt: `Keep the ${one ? first : `${first} rows`} overall, then group ${one ? "it" : "them"}? GridCue can't keep the ${first} in each group.`,
+        options: [{ id: "overall", label: `Keep the ${first} overall` }],
+        required: true,
+      });
       status = "needs_clarification";
     }
   }
