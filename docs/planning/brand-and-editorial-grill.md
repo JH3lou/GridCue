@@ -201,13 +201,38 @@ Also: "As needed create icons and images using vector craft cli."
 
    Whichever you pick, the Site gets a short privacy page saying what's collected. Which option, and is a monthly cost acceptable?
 
-## Owner's answers, round 2
+## Owner's answers, round 2 (2026-12-03, verbatim)
 
-*(pending)*
+| # | Answer |
+| --- | --- |
+| 1 | /ideas is good |
+| 2 | Blog should utilize content tags for categorization, not all posts engineering but engineering can be a tag, which can display in blog post and article list viewer as a chip or something |
+| 3 | Yes svg rendered to png is okay. Vectorcraft cli should be under justinhelou/artcraft/vectorcraft/ or something similar |
+| 4 | yes |
+| 5 | defer analytics for now |
 
-## Where to pick up (2026-12-02)
+**Settled by round 2**
+- The publication is **Ideas**, at `/ideas`. The docs' "Concepts" section doesn't change. "Concepts 001" is now Ideas 001, at `/ideas/intelligence-without-generation`. This replaces every earlier mention of `/concepts` as the publication.
+- `/blog` is the **Blog**. Posts carry tags, shown as chips on the post and in the list. `engineering` is one tag.
+- Social images are SVG templates rendered to PNG by a script.
+- The three content scripts go into P2.
+- No analytics change, and no cookies, for now.
 
-- **Done:** first drafts of `marketing/BRAND.md`, `VOICE.md`, `STRATEGY.md` and the launch post, the audit, the source check, and round 1.
-- **Waiting on the owner:** round 2, questions 1 to 5, and Vector Craft's install source.
-- **Next:** P1 (marketing workspace) once round 2's question 1 settles the publication's name. Then the design pass and P2's spec.
+## Facts gathered while writing P1 (2026-12-03)
+
+- **Vector Craft found:** `vectorcraft-cli` 0.24.1 is on the owner's machine, with its source in a separate repository. It reads and writes SVG and exports PNG, and it converted `logo.svg` cleanly. It stays an optional drawing tool, because contributors and CI don't have it.
+- **The Local Resolver is not in the code** (ADR 0020). P1's first drafts said it shipped. They are corrected.
+- **The shipments dataset doesn't exist.** The fixtures are wealth and ledger.
+- **The Site's evidence line says 186 live requests,** from commit `db3fe39`. ADR 0015's sets add up to 176. Both are September 2026.
+- **PR #21's live run** found 4 wrong views on the reading cases. Three guards closed them, and the full live run was not repeated.
+- **The live Site's changelog lists 0.3.0,** so the earlier note that the Site lags is out of date for the changelog.
+- **The essay's opening request,** run without "me", asks two questions with the Mock Provider. The README's version of the request previews cleanly.
+- **The orange is 3.43:1 on white,** so it is for large type and shapes only. `og.png` already follows that.
+
+**For P2 to fix on the Site:** "Anything ambiguous becomes a question, never a guess" on the home page is stronger than the evidence allows.
+
+## Where to pick up (2026-12-03)
+
+- **Done:** rounds 1 and 2, and P1 (the marketing workspace, the AGENTS.md changes, and two glossary terms). P1 waits for the owner's review.
+- **Next:** P2. Run the design pass (`emil-design-eng`, `better-ui`, `principle-experience-first`), then write the spec for Ideas, the Blog, the figures, per-article images, RSS and metadata, the content scripts, and the revised Ideas 001. The plan follows the spec's approval.
 - **Inputs, verbatim:** the mandate is `docs/planning/brand-and-editorial-mandate.md`. The Concepts 001 draft and its notes are `marketing/content/drafts/intelligence-without-generation.md`.

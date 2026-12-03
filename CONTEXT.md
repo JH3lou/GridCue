@@ -191,5 +191,13 @@ GridCue's shadcn-styled UI components, published so developers copy them into th
 _Avoid_: UI kit, component library, theme
 
 **Site**:
-The public GridCue website, which holds the marketing page, the public demo, the developer docs, and the Component Registry.
+The public GridCue website, which holds the marketing page, the public demo, the developer docs, the Component Registry, and the Ideas and Blog publications.
 _Avoid_: Landing page, docs app, homepage
+
+**Ideas**:
+The Site's publication of essays about intelligent software, written to be worth reading without using GridCue.
+_Avoid_: Concepts (that is a section of the developer docs), thought leadership
+
+**Blog**:
+The Site's publication about GridCue itself, sorted by tags such as engineering and release.
+_Avoid_: Engineering (that is one tag), news

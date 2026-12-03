@@ -1,65 +1,81 @@
 # GridCue voice
 
-How GridCue sounds in posts, the Site, the README and replies. The short version: **plain, exact, and honest about limits.** We sound like a careful engineer explaining a design they're proud of, not a launch announcement.
+Write like a thoughtful engineer who understands product design and enjoys explaining an interesting idea. Confidence comes from the argument, not from the intensity of the language.
 
 ## Principles
 
-1. **Say what it does, then why it's safe.** Lead with the User's outcome ("see the view that answers it"), follow with the mechanism ("the model picks; code decides").
-2. **Be exact.** Name the grid, the version, the dataset, the date. "176 labelled requests on a synthetic wealth schema, jev-1.13.0, Sept 2026" beats "highly accurate".
-3. **Show the failure, not just the win.** The best story is a real bug and how closed choices caught it: "Not at Northgate or Harborline" once filtered *to* Harborline (ADR 0015). Honest failure stories earn trust.
-4. **Uncertainty is a feature.** Saying "GridCue asks when it isn't sure" is a selling point. Don't hide Clarifications and Abstentions.
-5. **No hype.** No "revolutionary", "game-changing", "magic", "10x", "supercharge", "unlock". No emoji strings. One exclamation mark per year.
-6. **Plain words.** Short sentences. Active voice. Explain a term the first time or don't use it.
+1. **Be specific.** Name the grid, the version, the dataset and the date.
+2. **Show the thing.** Put an example before the abstraction it illustrates.
+3. **State the limit next to the claim.** Uncertainty, questions and refusals are part of the design.
+4. **Explain an unfamiliar term the first time,** preferably through an example.
+5. **Let a point stand.** Don't announce that it matters.
 
-## Vocabulary
+## Words
 
-Use `CONTEXT.md`'s terms. In public copy, prefer the plain word the User sees.
+`CONTEXT.md` defines the project's terms. This table only maps them to public wording.
 
-| Say | Don't say |
+| Topic | In public copy | In docs and code | Avoid |
+| --- | --- | --- | --- |
+| What the User types | request | Utterance | prompt, query |
+| The arrangement on screen | view | View State | table config, layout |
+| The check before applying | preview | Preview | summary, explanation |
+| What interprets a request | provider, or name Jev | Intent Provider | "the AI" |
+| The embedding app | your app | Host | client, consumer |
+| When GridCue is unsure | "GridCue asks" | Clarification | follow-up |
+
+"Application state" is fine in an essay about architecture. Don't use it to describe what a provider does or doesn't receive. Use C-ROWS for that.
+
+**Prefer:** intent, interpretation, decision, capability, validation, execution, direct manipulation, inspectable, reversible, bounded, human control.
+
+**Don't use:** AI-powered, supercharge, unlock, unleash, revolutionize, revolutionary, seamless, effortless, game-changing, cutting-edge, next-generation, magical, transformative, empower. Don't use "agentic" as an empty adjective, and explain what differs instead of saying "AI-native".
+
+## Rewrites
+
+| Instead of | Write |
 | --- | --- |
-| request (public), Utterance (docs) | prompt, query, command |
-| view, View State | grid state, table config, layout |
-| Preview | summary, explanation |
-| Intent Provider, provider | the AI, the LLM, AI backend |
-| Host, your app | client, consumer, integrator |
-| Clarification, "GridCue asks" | follow-up, disambiguation prompt |
-| Grid Adapter | driver, connector, plugin |
-| Total | aggregation, summary, subtotal |
-| Pinned Column | frozen, locked, sticky column |
-| arranges the view | answers your questions, analyses your data |
-| built for TypeSafe's Jev | official Jev integration, powered by TypeSafe |
+| Unlock the power of AI with revolutionary natural-language data exploration. | Describe the view you want. GridCue translates it into validated grid operations. |
+| Eliminate AI hallucinations with deterministic intelligence. | Constrain model decisions to known capabilities, then validate the proposed operations before applying them. |
+| Replace outdated interfaces with conversational AI. | Natural language can complement existing controls without replacing them. |
+| LLMs are unnecessary. | Not every intelligent task requires a generative model. |
+| Our powerful AI understands your data. | GridCue interprets requests using schema metadata and declared capabilities. It never sends rows to the provider. |
 
-## Phrases we own
+## The anti-slop pass
 
-- *Ask a dense grid a plain question. See the view that answers it.*
-- *Interpret intent probabilistically. Validate and execute it deterministically.*
-- *The model proposes; code decides.*
-- *Preview, then apply. Every change undoes.*
-- *Your rows stay in your app.*
-- *Why we don't let the model write the filter.*
+Do this as a separate read, after the facts are right. Look for:
 
-## By channel
+- "Not X, but Y" contrasts used more than once or twice in a piece
+- one-line fragments used for drama ("Absolutely." "Not necessarily.")
+- lists of exactly three, again and again
+- openings about a fast-changing world, and conclusions that repeat the introduction
+- "experts agree", "many believe", "the industry is recognizing" with no source
+- em dashes where a comma or full stop would do
+- several paragraphs in a row with the same shape
+- heavy bold, and a call to action at the end of an essay
 
-| Channel | Reader | Length and shape |
-| --- | --- | --- |
-| X / Bluesky | Frontend developers scrolling | 1–4 short lines plus a demo clip. One idea per post. Link to gridcue.dev or the repo. |
-| LinkedIn | Engineering leads, people in regulated industries | 4–8 short paragraphs. Lead with the architecture idea, end with the link. The data-posture angle lands here. |
-| Hacker News | Skeptical engineers | Title states the thing plainly: "Show HN: GridCue – ask a data grid in plain English, preview the view change (MIT)". First comment: what it is, what it isn't, the eval scope, known weaknesses. |
-| Reddit (r/reactjs) | React developers | Code first. The quick start, the demo, an honest "what it can't do". |
-| Blog / dev.to | Developers evaluating the design | 1,000–2,000 words, a real failure story, diagrams from the README, the eval with its scope. |
-| Discord (TypeSafe, TanStack, shadcn) | Community peers | Short, friendly, asks for feedback. Never implies endorsement. |
+Fix the thought, not only the phrase. If a sentence says nothing once the pattern is gone, cut it.
 
-## Who's speaking
+## Good and bad, by format
 
-GridCue has one maintainer. "We" is fine in launch copy as the project voice, but don't imply a company, a team or customers. In replies on HN or GitHub, the owner speaks as themself.
+**Essay opening**
+- Bad: "In today's rapidly evolving AI landscape, one thing is clear: everything is changing."
+- Good: "A support request arrives: 'Handle this as a priority.' The application needs one of five values."
 
-## Checklist before anything goes out
+**Engineering post**
+- Bad: "We're thrilled to share how our robust engine handles complex queries."
+- Good: "'Not at Northgate or Harborline' filtered to Harborline. The negation covered only the first name. Here is the rule that replaced it."
 
-- [ ] Every claim is in BRAND.md's claims register, with its scope.
-- [ ] No adopters, pilots or customers are implied.
-- [ ] No accuracy claim for 0.3.0 features.
-- [ ] Every link works on the live gridcue.dev today (the Site lags 0.3.0).
-- [ ] No TypeSafe endorsement implied. The independence line is there in long form.
-- [ ] Nothing names or shows the private Host-testing codebase.
-- [ ] Demo labels its provider, and shows Preview and undo.
-- [ ] Words come from VOICE.md's "Say" column.
+**Release announcement**
+- Bad: "GridCue 0.3.0 is here, and it's a game-changer!"
+- Good: "GridCue 0.3.0 adds an AG Grid Community adapter. It filters, sorts and arranges columns. It doesn't group yet."
+
+**Social post**
+- Bad: "Most developers get AI wrong. Here's why 🧵"
+- Good: "'Show the big accounts' has no threshold in it. GridCue asks for one instead of picking a number."
+
+**Demo caption**
+- Bad: "Watch the magic happen."
+- Good: "One request, four changes, previewed before any apply. Mock Provider, synthetic data, 0.3.0."
+
+**Reply in a community thread**
+- Bad: "Great question! You should check out GridCue."
+- Good: "I work on GridCue, so I'm biased. For filters alone, a schema plus structured output may be enough. The preview step is where it got harder for us."
