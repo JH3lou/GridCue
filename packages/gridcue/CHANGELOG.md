@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- "Without a", "without an" and "without any" before a column are read as "with no" is: "balance over 100 without an advisor" is ready where it asked how to compare, and "accounts without any gain over $50k" (or "without gain", "without a gain") keeps the rows at or below $50,000, where it kept the rows above.
+
 ## 0.3.0 (2026-11-25)
 
 **AG Grid Community adapter** (ADR 0033)
