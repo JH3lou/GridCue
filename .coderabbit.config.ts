@@ -86,13 +86,14 @@ export default defineConfig(
     reviews: {
       high_level_summary: false,
       review_status: false,
-      request_changes_workflow: false,
-      allow_author_approval: !isGated(ctx),
+      auto_approvals: {
+        enabled: false,
+        allow_author_approval: !isGated(ctx),
+      },
       auto_review: {
         enabled: true,
       },
       pre_merge_checks: {
-        docstrings: { mode: "off" },
         override_requested_reviewers_only: isGated(ctx),
       },
       path_instructions: [
