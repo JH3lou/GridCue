@@ -71,7 +71,7 @@ interface ViewCapabilities {
 | `supportsAtomicApply` | `boolean` | Whether `apply` changes everything or nothing. When `false`, every plan fails validation with `PLAN_NOT_ATOMIC`. |
 | `supportsSnapshotRestore` | `boolean` | Whether `restore` can put a saved view back. |
 | `observesChanges` | `boolean` | `true` when the adapter reports manual view changes through `subscribe`. |
-| `aggregationFunctions` | `string[]` | With `aggregation.set`: the total functions the grid applies. Left out, a sum and an average, which the Rows Adapter and the TanStack Table adapter apply. A total with any other function fails validation with `PLAN_AGGREGATION_KIND`. |
+| `aggregationFunctions` | `string[]` | With `aggregation.set`: the total functions the grid applies. Left out, a sum and an average, which the Rows Adapter and the TanStack Table adapter apply. A total with any other function fails validation with `PLAN_AGGREGATION_KIND`. The Controller passes the list to the compiler too (`compile`'s `aggregationFunctions`, with the same default), so a request for a total the grid doesn't apply asks before any Preview. See [A grid that applies fewer totals](/docs/concepts/requests#a-grid-that-applies-fewer-totals). |
 
 ## MVP_OPERATIONS
 
