@@ -486,6 +486,17 @@ describe("a term is read as any code-read filter is (ADR 0023)", () => {
   it("reads the Row Noun beside it as the rows, never as a column of another change", async () => {
     // Before the terms this showed Account number too, and dropped "large".
     await reads("show the advisor column for large accounts", [LARGE, ["columns.show"]], [LARGE_LINE, "Show Advisor"]);
+    await reads("show large account", [LARGE], [LARGE_LINE]);
+  });
+
+  it("drops only the Row Noun's own words: a longer name of the column that holds it as an alias is the column", async () => {
+    // Before, "accounts" dropped every name of Account number with it, and the request asked.
+    for (const text of ["show the account number column for large accounts", "show the account number column for a large account"])
+      await reads(text, [LARGE, ["columns.show"]], [LARGE_LINE, "Show Account number"]);
+    // The Row Noun alone as the column's name may still mean the rows.
+    await asks("show the account column for large accounts");
+    // A longer name the plan doesn't use is asked about, not dropped with the rows.
+    await asks("show the account numbers for large accounts", "I'm not sure what to do with “account numbers”. Try rephrasing that part.");
   });
 
   it("keeps another change the words ask for", async () => {

@@ -44,6 +44,10 @@ import { loadPreviews, previewOf } from "./previews";
 const WHOLE_DAYS = "Whole days, in America/New_York time";
 /** The same note on a schema with no Calendar, which takes the browser's time zone: the machine's, in a test. */
 const WHOLE_DAYS_HERE = `Whole days, in ${new Intl.DateTimeFormat().resolvedOptions().timeZone} time`;
+/** The lines of three House Terms' filters (evals/house-terms.ts). */
+const LARGE_LINE = "Filter Market value above $1,000,000 (Large)";
+const UNASSIGNED_LINE = "Show only rows where Advisor is empty (Unassigned)";
+const MATERIAL_LINE = "Filter Amount above $10,000 (Material)";
 /** A Preview now: its lines alone when it has no notes, or its lines and notes, or `null` when it asks. */
 type Now = string[] | { lines: string[]; notes: string[] } | null;
 const CHANGED: Record<string, Now> = {
@@ -391,6 +395,25 @@ const CHANGED: Record<string, Now> = {
   // The wrong view of the totals held-out run: two totals forms in one request gave one `aggregation.set` each. The plan
   // now carries the whole list in one (operation set spec, 5.4), so its one line names both totals.
   "cases-totals-natural-heldout.jsonl: nat-two-totals": ["Show the total of Market value and the average of Concentration"],
+  // The Row Noun beside a code-read filter drops only its own words (order plan, section 12 D, PR 33). Its labelled set
+  // (`cases-row-noun-scope.jsonl`) was recorded before the fix. A longer name of the column that holds the Row Noun as
+  // an alias asked, as "accounts" dropped every name of that column; it now reads.
+  "cases-row-noun-scope.jsonl: rn-reported": [LARGE_LINE, "Show Account number"],
+  "cases-row-noun-scope.jsonl: rn-big-alias": [LARGE_LINE, "Show Account number"],
+  "cases-row-noun-scope.jsonl: rn-singular-rows": [LARGE_LINE, "Show Account number"],
+  "cases-row-noun-scope.jsonl: rn-singular-bare": [LARGE_LINE, "Show Account number"],
+  "cases-row-noun-scope.jsonl: rn-orphaned": [UNASSIGNED_LINE, "Show Account number"],
+  "cases-row-noun-scope.jsonl: rn-unassigned": [UNASSIGNED_LINE, "Show Account number"],
+  "cases-row-noun-scope.jsonl: rn-acct-alias": [LARGE_LINE, "Show Account number"],
+  "cases-row-noun-scope.jsonl: rn-hash-alias": [LARGE_LINE, "Show Account number"],
+  "cases-row-noun-scope.jsonl: rn-with-another-column": [LARGE_LINE, "Show Account number and Advisor"],
+  "cases-row-noun-scope.jsonl: rn-ledger-singular": [MATERIAL_LINE, "Show Entry number"],
+  "cases-row-noun-scope.jsonl: rn-ledger-each": [MATERIAL_LINE, "Show Entry number"],
+  "cases-row-noun-scope.jsonl: rn-ledger-uncoded": ["Show only rows where Category is empty (Uncoded)", "Show Entry number"],
+  "cases-row-noun-scope.jsonl: rn-ledger-reference": [MATERIAL_LINE, "Show Entry number"],
+  // "show the account numbers for large accounts" dropped "account numbers" with the rows and filtered alone, which
+  // would leave a hidden Account number column hidden. Its plan has no change for those words, so it now asks.
+  "cases-row-noun-scope.jsonl: rn-plural-label": null,
 };
 
 /** A listed Preview as `previewOf` gives it. */
