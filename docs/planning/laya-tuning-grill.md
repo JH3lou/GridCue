@@ -243,6 +243,43 @@ Round 1's questions 5, 6, 8, 9 and 11 are still open, with the recommendations a
 | --- | --- |
 | 14 | We can use fable or opus to edit layas weights :) |
 | — | Commit and push the plan and all the groundwork, we will execute it later once I free up space |
-| 5, 6, 8, 9, 11, 13, 15–18 | Not answered yet. |
+| 13 | Let's start with direct editing to see if it can accomplish what we need. |
+| 5, 6, 8, 9, 11, 15–17 | Not answered yet. |
+| 18 | Settled by events: the owner freed disk space (see round 3's facts). |
 
-The editor is a Claude model, Fable or Opus, working in a Claude Code session. Every Laya forward pass, test and weight write runs on the owner's Mac (question 14). Work resumes once disk space is freed (question 18). The open questions above come before the spec.
+The editor is a Claude model, Fable or Opus, working in a Claude Code session. Every Laya forward pass, test and weight write runs on the owner's Mac (question 14). Direct editing goes first, as a pilot (question 13). The fine-tune from answer 2 is the fallback if the pilot's stop rule triggers.
+
+## Facts gathered for round 3 (2026-12-03)
+
+- **Disk.** 63 GB is free after the cleanup, up from 25 GB. Question 18's space problem is gone. Its checkpoint policy still applies: edits as scripts plus diffs against a pinned base, and at most three full checkpoints. *Verified: `df -h`.*
+- **The editor needs no API key.** The editor is a Claude Code session on the owner's subscription. It runs Laya through local Python. *Follows from answer 14.*
+- **Nothing shows that direct edits can teach a task.** The paper's gains repaired a failure in a model that could already do the task. Untuned Laya scores below the majority baseline on its own typed-decision benchmark (self-reported). The pilot is what answers this. It needs a stop rule fixed before the first session, so a null result counts as a result.
+- **The rules still require the owner's command for a live Laya run.** That includes a local one.
+
+## Round 3: open decisions
+
+19. **What is the pilot's stop rule?**
+    *Recommended:* fix it before session 1.
+    - **Baseline:** untuned Laya on GridCue's existing questions, measured on the dev split.
+    - **Continue if:** after at most 3 editing sessions, question accuracy on the reserved split (which the editor can't read) rises by at least 10 points over untuned Laya. The rise must pass a paired test (McNemar, p < 0.01), with no new unsafe results.
+    - **Otherwise stop:** run the full fine-tune from answer 2, then resume direct editing on top of it to repair what remains.
+    - **Either way:** the pilot only decides whether direct editing continues. Question 16's target is the bar for shipping, and it doesn't move.
+
+20. **How big is the pilot?**
+    *Recommended:* smaller than the full plan, enough to show whether edits move Laya at all.
+    1. **Measurement spike:** token counts for GridCue's questions, plus untuned Laya's scores on them (this also settles question 6).
+    2. **Generator:** 5 schema families, 1 of them held out, with capability sets for the Rows Adapter and the Query Adapter.
+    3. **Editor's reach:** every tensor except the input embeddings, following the paper's rule, with the editor choosing where to edit. Each edit is a script plus a diff, kept only if it passes paired tests on the practice split and the reserved split agrees.
+
+    The full 13 families and every adapter come after the pilot passes.
+
+21. **How do you give the command for Laya runs?**
+    *Recommended:* approving the spec and plan does not start anything.
+    - Each editing session and each held-out run starts when you say "go".
+    - Runs are local only, on synthetic data.
+    - Live Jev runs stay separate, behind `pnpm eval:live` and your explicit command.
+
+22. **Do the remaining recommendations stand as written?**
+    *Recommended:* yes for 5, 6, 8, 9, 11, 15, 16 and 17, with two changes from direct editing:
+    - **15 matters most now:** the editor sees only the practice split.
+    - **9 changes shape:** an edited model ships as edit scripts plus a diff against a pinned base.
