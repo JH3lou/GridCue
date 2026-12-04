@@ -1710,22 +1710,19 @@ describe("review of PR 21", () => {
       expect(await onWealth(text), text).toBe("needs_clarification");
     for (const text of ["hide accounts where gain is below $0", "hide all accounts where gain is below $0"])
       expect(filters((await onWealth(text)) as ViewOperation[]), text).toEqual([["unrealized_gain", "gte", 0]]);
-    // A part that hides a column is no leave-out: the "where" part after it filters, as it did.
-    expect(await onWealth("hide restricted holdings where market value is over $1m")).toMatchObject([
-      { type: "columns.hide", columnIds: ["has_restricted_holding"] },
-      { type: "filter.add", predicate: { columnId: "market_value", operator: "gt", value: 1_000_000 } },
-    ]);
-    expect(await onWealth("hide concentration where market value is over $1m")).toMatchObject([
+    // A part that hides a column, then a "where" part, asks (order plan, 12 D): a column is hidden for every row, so the
+    // "where" part may say which rows to leave out, or which to keep with the column hidden.
+    for (const text of [
+      "hide restricted holdings where market value is over $1m",
+      "hide concentration where market value is over $1m",
+      "hide advisor where gain is below $0",
+      "hide the advisor column where custodian is Northgate",
+    ])
+      expect(await onWealth(text), text).toBe("needs_clarification");
+    // As its own part, the column is hidden and the rows filtered.
+    expect(await onWealth("hide concentration, then show accounts where market value is over $1m")).toMatchObject([
       { type: "columns.hide", columnIds: ["concentration"] },
       { type: "filter.add", predicate: { columnId: "market_value", operator: "gt", value: 1_000_000 } },
-    ]);
-    expect(await onWealth("hide advisor where gain is below $0")).toMatchObject([
-      { type: "columns.hide", columnIds: ["advisor_name"] },
-      { type: "filter.add", predicate: { columnId: "unrealized_gain", operator: "lt", value: 0 } },
-    ]);
-    expect(await onWealth("hide the advisor column where custodian is Northgate")).toMatchObject([
-      { type: "columns.hide", columnIds: ["advisor_name"] },
-      { type: "filter.add", predicate: { columnId: "custodian", operator: "eq", value: "northgate" } },
     ]);
     for (const text of ["hide entry where amount is under $100", "hide travel entries where amount is under $100"])
       expect(await onLedger(text), text).toBe("needs_clarification");
@@ -1756,14 +1753,12 @@ describe("review of PR 21", () => {
     expect(filters(await ops("hide all the accounts where gain is below $0"))).toEqual([["gain", "gte", 0]]);
     expect(filters(await ops("hide those where gain is below $0"))).toEqual([["gain", "gte", 0]]);
     expect(await onLedger("hide entries where amount is under $100")).toBe("ready");
-    expect(await ops("hide restricted holdings where market value is over $1m")).toMatchObject([
-      { type: "columns.hide", columnIds: ["flagged"] },
-      { type: "filter.add", predicate: { columnId: "value", operator: "gt", value: 1_000_000 } },
+    const hideWhere = await propose("hide concentration where market value is over $1m");
+    expect(hideWhere.status).toBe("needs_clarification");
+    expect(hideWhere.plan?.clarifications.map((q) => q.prompt)).toEqual([
+      "GridCue hides a column for every row, not only where something is true. Say “hide Concentration” on its own, or ask for the rows to keep.",
     ]);
-    expect(await ops("hide concentration where market value is over $1m")).toMatchObject([
-      { type: "columns.hide", columnIds: ["weight"] },
-      { type: "filter.add", predicate: { columnId: "value", operator: "gt", value: 1_000_000 } },
-    ]);
+    expect(await status("hide restricted holdings where market value is over $1m")).toBe("needs_clarification");
   });
 
   it("asks about a range whose bounds carry different units (T13)", () => {

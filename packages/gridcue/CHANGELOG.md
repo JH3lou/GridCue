@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- "Hide concentration where market value is over $1m" asks instead of hiding the column and showing only those rows, which was the opposite of what a User who meant the rows asked for. A column's name between "hide" and "where" asks "GridCue hides a column for every row, not only where something is true. …"; "hide concentration" and "hide accounts where …" read as before.
+
 ## 0.3.0 (2026-11-25)
 
 **AG Grid Community adapter** (ADR 0033)
