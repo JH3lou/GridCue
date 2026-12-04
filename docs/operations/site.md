@@ -42,7 +42,8 @@ It runs on Cloudflare's free plan, as the Worker `gridcue-site` with the custom 
    - **Deploy command:** `cd apps/site && npx wrangler deploy`
    - **Preview command:** `cd apps/site && npx wrangler preview`
    - **Build variables:** optionally `VITE_CF_ANALYTICS_TOKEN` for Cloudflare Web Analytics (a public beacon token, not a secret). Leave `NODE_VERSION` unset: the build reads the Node version from `.node-version`, which CI and release use too.
-3. Open a pull request, and check that Cloudflare comments with a Preview link that works. Merge it, then check the build log and https://gridcue.dev.
+3. Turn on the Worker's Preview URLs. `"preview_urls": true` in `wrangler.jsonc` sets them on the next production `wrangler deploy`, but `wrangler preview` never does, and until then each Preview builds with no URL.
+4. Open a pull request, and check that Cloudflare comments with a Preview link that works. Merge it, then check the build log and https://gridcue.dev.
 
 Never add `JEV_API_KEY`, or any other secret, to the Site's build settings. `pnpm check:bundles` builds the Site with a canary key and fails if it appears in the output.
 
