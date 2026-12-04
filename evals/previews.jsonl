@@ -1906,3 +1906,32 @@
 {"file":"cases-review-fixes-totals-heldout.jsonl","id":"rft-control-03","lines":["Group by Advisor","Show the average of Concentration"],"notes":[]}
 {"file":"cases-review-fixes-totals-heldout.jsonl","id":"rft-control-04","lines":["Show the average of Concentration"],"notes":[]}
 {"file":"cases-review-fixes-totals-heldout.jsonl","id":"rft-control-06","lines":["Group by Owner","Show the average of Rate"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-alone-01","lines":["Filter Unrealized gain at or above $50,000"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-alone-02","lines":["Filter Unrealized gain at or below $50,000"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-and-01","lines":["Filter Custodian to Northgate","Filter Unrealized gain at or above $50,000"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-and-02","lines":["Filter Custodian to Northgate","Filter Unrealized gain at or below $50,000"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-and-03","lines":["Filter Custodian to Northgate","Filter Unrealized gain at or above $50,000"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-and-04","lines":["Filter Registration type to Trust","Filter Market value at or below $1,000,000"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-and-05","lines":["Filter Unrealized gain at or above $50,000","Filter Market value at or below $1,000,000"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-and-06","lines":["Filter Market value at or above $1,000,000","Filter Unrealized gain at or below $0"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-and-07","lines":["Filter Custodian to Northgate","Filter Unrealized gain at or above $50,000"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-and-08","lines":["Filter Custodian to Northgate","Filter Unrealized gain at or above $50,000"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-and-09","lines":["Filter Registration type to Trust","Filter Custodian to Northgate","Filter Unrealized gain at or above $50,000"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-and-10","lines":["Filter Custodian to Northgate","Filter Market value at or above $1,000,000"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-and-11","lines":["Filter Custodian to Northgate","Filter Unrealized gain at or above $50,000"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-and-12","lines":["Filter Custodian to Northgate","Filter Unrealized gain at or above $50,000","Sort by Market value, ascending"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-and-13","lines":["Filter Category to Travel","Filter Amount at or below $500"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-and-14","lines":["Filter Category to Travel","Filter Amount at or above $500"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-one-column-or-01","lines":["Filter Custodian to any of Northgate and Harborline","Filter Unrealized gain at or above $50,000"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-one-column-or-02","lines":["Filter Custodian to any of Northgate and Harborline","Filter Unrealized gain at or above $50,000"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-after-01","lines":["Filter Custodian to Northgate","Filter Unrealized gain at or above $50,000"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-after-02","lines":["Filter Custodian to Northgate","Filter Unrealized gain at or above $50,000"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-after-03","lines":["Filter Custodian to Northgate","Filter Unrealized gain at or above $50,000"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-after-04","lines":["Filter Custodian to Northgate","Filter Unrealized gain at or below $50,000"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-after-05","lines":["Filter Custodian to Northgate","Filter Market value at or above $1,000,000"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-after-06","lines":["Filter Custodian to Northgate","Filter Unrealized gain at or above $50,000"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-near-04","lines":["Filter Custodian to Northgate","Filter Unrealized gain at or above $50,000"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-ge-01","lines":["Filter Custodian to Northgate","Filter Unrealized gain at or below $50,000"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-ge-02","lines":["Filter Registration type to Trust","Filter Market value at or above $1,000,000"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-ge-03","lines":["Filter Category to Travel","Filter Amount at or below $500"],"notes":[]}
+{"file":"cases-at-or-above.jsonl","id":"aoa-ge-04","lines":["Filter Category to Travel","Filter Amount at or above $500"],"notes":[]}
