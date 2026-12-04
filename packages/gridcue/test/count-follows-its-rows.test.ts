@@ -437,6 +437,128 @@ describe("answering the count question", () => {
   });
 });
 
+// The owner's ruling (order plan, section 12 D, PR 28): "group by advisor, then top 3 by gain" may mean 3 in each group,
+// which a count never keeps, so it asks. A count said first, or a grouping on a counted view, keeps the first rows of the
+// whole view, as the count's spec has it.
+describe("a count said after a grouping", () => {
+  const overall = (n: number) =>
+    n === 1
+      ? "Keep the first row overall, then group it? GridCue can't keep the first row in each group."
+      : `Keep the first ${n} rows overall, then group them? GridCue can't keep the first ${n} in each group.`;
+  const unsorted = { sorts: [], limit: undefined };
+
+  it.each([
+    ["group by advisor, then top 3 by gain", unsorted, 3, "c1"],
+    ["group by advisor, then top 3 by gain", { groupBy: ["custodian"], sorts: [], limit: undefined }, 3, "c1"],
+    ["group by custodian, then show only the first 5 rows", { limit: undefined }, 5, "c1"],
+    ["group by custodian and show only the first 5 rows", { limit: undefined }, 5, "c1"],
+    ["group by advisor, sort by gain, then show only the first 5 rows", unsorted, 5, "c2"],
+    ["group by advisor and custodian, then top 1 by gain", unsorted, 1, "c1"],
+    ["group by advisor, then top 3 by gain", {}, 3, "c1"],
+  ])("asks about “%s”, and applies nothing", async (request, view, n, part) => {
+    const { adapter, cue } = counted(view);
+    const before = adapter.getState();
+    const plan = await cue.propose(request);
+    expect(cue.getState().status).toBe("needs_clarification");
+    expect(cue.getState().message).toBe(overall(n));
+    expect(cue.getState().preview).toBeNull();
+    expect(plan?.clarifications).toEqual([
+      {
+        id: `${part}.count.grouped`,
+        prompt: overall(n),
+        options: [{ id: "overall", label: n === 1 ? "Keep the first row overall" : `Keep the first ${n} overall` }],
+        required: true,
+      },
+    ]);
+    expect(await cue.apply()).toBe(false);
+    expect(adapter.getState()).toEqual(before);
+  });
+
+  it("keeps the first rows of the whole view, grouped, when the User picks that", async () => {
+    const { adapter, cue } = counted(unsorted);
+    const before = adapter.getState().state;
+    await cue.propose("group by advisor, then top 3 by gain");
+    const plan = cue.answer("c1.count.grouped", "overall");
+    expect(cue.getState().status).toBe("ready");
+    expect(plan?.operations).toEqual([
+      { type: "group.set", columnIds: ["advisor"] },
+      { type: "sort.set", sorts: [{ columnId: "gain", direction: "desc" }] },
+      { type: "limit.set", count: 3 },
+    ]);
+    expect(cue.getState().preview?.lines).toEqual([
+      "Group by Advisor",
+      "Sort by Unrealized gain, descending",
+      "Show only the first 3 rows",
+    ]);
+    expect(await cue.apply()).toBe(true);
+    expect(adapter.getState().state).toMatchObject({ groupBy: ["advisor"], limit: 3 });
+    expect(await cue.undo()).toBe(true);
+    expect(adapter.getState().state).toEqual(before);
+  });
+
+  it("applies nothing until it is answered, and cancel leaves the grid alone", async () => {
+    const { adapter, cue } = counted(unsorted);
+    const before = adapter.getState();
+    await cue.propose("group by advisor, then top 3 by gain");
+    expect(cue.answer("c1.count.grouped", "per group")).toBeNull();
+    expect(cue.getState().status).toBe("needs_clarification");
+    cue.cancel();
+    expect(cue.getState().status).toBe("idle");
+    expect(adapter.getState()).toEqual(before);
+  });
+
+  it.each([
+    // The count is said first: the first rows of the whole view, grouped (spec 5.1).
+    ["top 3 by gain, grouped by advisor", unsorted],
+    ["show only the first 5 rows, then group by advisor", { limit: undefined }],
+    // A count on a view that is already grouped, with no grouping said.
+    ["top 3 by gain", { groupBy: ["advisor"], sorts: [], limit: undefined }],
+    // A grouping on a counted view.
+    ["group by advisor", {}],
+    // The grouping is cleared before the count, or the count is cleared after the grouping.
+    ["ungroup, then top 3 by gain", { groupBy: ["advisor"], sorts: [], limit: undefined }],
+    ["group by advisor, then show every row", {}],
+    // A sort, not a grouping, before the count.
+    ["sort by gain, then show only the first 5 rows", unsorted],
+  ])("leaves “%s” ready", async (request, view) => {
+    const { cue } = counted(view);
+    await cue.propose(request);
+    expect(cue.getState().status).toBe("ready");
+  });
+
+  // "Total market value by advisor" on a view grouped by Advisor puts no `group.set` in the plan, but the grouping was
+  // still said before the count (review of PR 50).
+  it("asks when the grouping said first is the one the view already has", async () => {
+    for (const aggregations of [[], [{ columnId: "value", function: "sum" as const }]]) {
+      const adapter = createRowsAdapter({ schema, renders: ["totals"] });
+      adapter.setState((v) => ({ ...v, groupBy: ["advisor"], aggregations }));
+      const cue = createGridCue({ adapter, provider: mock });
+      await cue.propose("total market value by advisor, then top 3 by gain");
+      expect(cue.getState().status).toBe("needs_clarification");
+      expect(cue.getState().message).toBe(overall(3));
+      // Said after the count, it stays ready.
+      await cue.propose("top 3 by gain, then total market value by advisor");
+      expect(cue.getState().status).toBe("ready");
+    }
+  });
+
+  // On a grid that keeps no count, "top 3 by gain" alone sorts with a note. Said after a grouping, it ends as "group by
+  // advisor, then show only the first 3 rows" does there: the grid can't, and nothing applies.
+  it("says a grid that keeps no count can't, and applies nothing", async () => {
+    const { adapter, cue } = withoutCount();
+    const before = adapter.getState();
+    const plan = await cue.propose("group by advisor, then top 3 by gain");
+    expect(cue.getState().status).toBe("needs_clarification");
+    expect(plan?.clarifications).toEqual([{ id: "c1.cant", prompt: "This grid can't show only the first 3 rows.", required: true }]);
+    expect(await cue.apply()).toBe(false);
+    expect(adapter.getState()).toEqual(before);
+    // Said first, the count is not applied, and the note says so, as before.
+    await cue.propose("top 3 by gain, grouped by advisor");
+    expect(cue.getState().status).toBe("ready");
+    expect(cue.getState().preview?.notes).toEqual(["Count not applied: this grid can't show only the first 3"]);
+  });
+});
+
 describe("the count rule", () => {
   const view = { sorts: byValue, filters: null, limit: 10 };
   const filtered = { ...view, filters: taxable };

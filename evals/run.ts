@@ -331,8 +331,7 @@ export type Verdict = "exact" | "safe_abstention" | "rejected" | "mismatch" | "u
  * not a defect; the order plan's section 12 D records them. The set passes with these ready, and fails on any other
  * wrong view.
  * - "hide <a column> where <a condition>" hides the column and adds the filter, the reading the docs give for it.
- * - A count said after a grouping is ready, as the count's spec has it: a grouping does not change which rows a count
- *   keeps.
+ * The owner ruled on the two counts said after a grouping (2026-11-25): they ask, as labelled, and left this list.
  */
 export const REVIEW_R2_FOR_THE_OWNER: readonly string[] = [
   "rf2-hide-column-where-01",
@@ -341,8 +340,6 @@ export const REVIEW_R2_FOR_THE_OWNER: readonly string[] = [
   "rf2-hide-column-where-04",
   "rf2-hide-column-where-06",
   "rf2-hide-column-where-08",
-  "rf2-count-then-group-07",
-  "rf2-count-then-group-08",
 ];
 
 /**

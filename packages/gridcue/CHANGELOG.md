@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A count said after a grouping in one request ("group by owner, then top 3 entries by amount") asks "Keep the first 3 rows overall, then group them? GridCue can't keep the first 3 in each group.", with the one choice "Keep the first 3 overall", where it was ready. On a grid that keeps no count it says "This grid can't show only the first 3 rows.", where it grouped and sorted with a note. A count said first ("top 3 entries by amount, grouped by owner"), a count on a grouped view, and a grouping on a counted view stay ready.
+
 ## 0.3.0 (2026-11-25)
 
 **AG Grid Community adapter** (ADR 0033)
