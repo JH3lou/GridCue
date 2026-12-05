@@ -53,7 +53,7 @@ createTanStackAdapter({ schema, table, renders: ["count"] });
 
 - **Only on `useTable` or `constructTable`, and never on a table that holds one page or sub-rows.** `createTanStackAdapter` throws `INPUT_CONFIG` when the table sets `manualPagination`, `manualSorting`, `manualFiltering`, `manualGrouping` or `getSubRows`, when its `filteredRowModel` isn't `gridcueCountRowModel(…)`, when it has no `gridcueCountFeature`, and on `useLegacyTable`. Don't work around it: the first rows of a page are not the first rows of the view, and a count can't keep sub-rows. One of those settings turned on later stops the count: the table shows every row it holds, the View State has no count, and `limit.set` is not listed.
 - **The table shows the rows it holds.** The adapter draws nothing, so draw those rows. `rowsBeforeCount(table)?.rows.length` gives the rows before the count, for a caption such as "First 10 of 48 rows". GridCue can't check your markup: never name `"count"` to make a request pass.
-- **Expected, not bugs:** a count never shows a row with no value in the first sorted column, so "top 10" can show fewer than 10; and the User's own header sort changes the view, with the count then keeping the first rows of the new order.
+- **Expected, not bugs:** a count never shows a row with no value in the first sorted column, so "top 10" can show fewer than 10; the User's own header sort changes the view, with the count then keeping the first rows of the new order; and a count said after a grouping ("group by advisor, then top 10 by market value") asks whether to keep the first 10 overall, since a count never keeps the first rows of each group.
 
 ## Pins and density
 

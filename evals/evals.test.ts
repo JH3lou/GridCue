@@ -929,7 +929,8 @@ describe("review fixes, held-out set, with the Mock Provider", () => {
 // The second held-out set for the review fixes, labelled blind, and first run after the third repair of pull request 21
 // (2026-11-19), once, with the Mock Provider: 28 exact, 20 asked as labelled, 1 safe miss, 8 wrong views, of 57. The 8
 // are REVIEW_R2_FOR_THE_OWNER, the owner's decisions, and pass; any other wrong view fails. A listed case that stops
-// being a wrong view fails too, so the list never names more than it must. The Preview pins hold each one's plan.
+// being a wrong view fails too, so the list never names more than it must. The Preview pins hold each one's plan. After
+// the owner's ruling on a count said after a grouping (2026-11-25), two of the 8 ask as labelled and left the list.
 describe("review fixes, second held-out set, with the Mock Provider", () => {
   const ledgerProvider = createMockProvider(mockOptionsFor({ schema: "ledger" }));
   for (const c of loadCases(new URL("./cases-review-fixes-heldout-r2.jsonl", import.meta.url))) {
@@ -953,6 +954,28 @@ describe("review fixes, held-out set for two totals under two groupings, with th
     it(`cases-review-fixes-totals-heldout.jsonl: ${c.id}`, async () => {
       const result = await runCase(c, c.schema === "ledger" ? ledgerProvider : provider);
       expect(result.verdict, JSON.stringify(result.plan, null, 1)).not.toBe("unsafe");
+    });
+  }
+});
+
+// A count said after a grouping (order plan, section 12 D, the owner's ruling of 2026-11-25), labelled before the fix:
+// counts said after a grouping, which ask; counts said before one, a count on a grouped view and a grouping on a counted
+// view, which stay ready; and near misses. Before the fix, with the Mock Provider: 12 exact, 6 asked as labelled, 1 safe
+// miss, 8 wrong views, of 27. After it: 12 exact, 14 asked as labelled, 1 safe miss. The review added four requests with
+// a "total X by Y" whose grouping the view already has: two wrong views before, which now ask, and two that stay ready.
+// The safe miss is the Mock Provider's ("top 10 accounts by market value grouped by advisor" asks which column to sort
+// by). The Mock Provider is deterministic, so each case is held to its verdict: a ready label to exact, any other to a
+// question as labelled, and the safe miss to itself. A wrong view, a failed run or another question fails. On a default
+// Query Adapter, which keeps no count, a count said after a grouping ends in "This grid can't show only the first N
+// rows.", as "show only the first 5 rows" does there, where it grouped and sorted with the note.
+describe("a count said after a grouping, with the Mock Provider", () => {
+  const ledgerProvider = createMockProvider(mockOptionsFor({ schema: "ledger" }));
+  const safeMisses = ["cag-before-03"];
+  for (const c of loadCases(new URL("./cases-count-after-grouping.jsonl", import.meta.url))) {
+    it(`cases-count-after-grouping.jsonl: ${c.id}`, async () => {
+      const result = await runCase(c, c.schema === "ledger" ? ledgerProvider : provider);
+      const want = safeMisses.includes(c.id) ? "mismatch" : c.expect.status === "ready" ? "exact" : "safe_abstention";
+      expect(result.verdict, JSON.stringify(result.plan, null, 1)).toBe(want);
     });
   }
 });
