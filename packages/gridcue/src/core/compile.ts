@@ -2418,7 +2418,8 @@ export const compile = (c: CompileInput): ViewPlan => {
             else if (target === provided && pick) note(answerKey, target.id, pick.confidence, "provider");
             note(`${key}.literal${j}`, String(lit.value), 1, "deterministic");
             // "Exclude accounts over $1m", "accounts with no gain over $50k": the rows to keep are the complement.
-            const excludes = excluding || (!!adjacent && /\bno $/.test(clause.text.slice(0, adjacent.start)));
+            // "Without", "without a", "without an" and "without any" are read as "no" is (order plan, 12 D).
+            const excludes = excluding || (!!adjacent && NO_BEFORE_COLUMN.test(clause.text.slice(0, adjacent.start)));
             const kept = excludes ? COMPLEMENT[operator] : operator;
             if (!kept) {
               clarifications.push({ id: `${key}.exclude`, prompt: EXCLUDE_PROMPT, required: true });
@@ -3529,6 +3530,12 @@ const codeReadQuestion = (
   }
   return undefined;
 };
+/**
+ * "No" right before the column an amount compares, or "without", "without a", "without an" or "without any", which mean
+ * the same: "accounts with no gain over $50k", "accounts without any gain over $50k". The rows to keep are the
+ * complement.
+ */
+const NO_BEFORE_COLUMN = /\b(?:no|without(?: (?:a|an|any))?) $/;
 /** The comparison that keeps the rows another one leaves out. "Equal to", "between" and "containing" have none here. */
 const COMPLEMENT: Partial<Record<FilterPredicate["operator"], FilterPredicate["operator"]>> = {
   gt: "lte",
@@ -3859,10 +3866,11 @@ const eitherAcrossColumns = (text: string, sides: ReadonlyArray<{ at: number; co
 /**
  * Words that may sit between an amount and what comes after it without changing its comparison. They pass only when
  * something GridCue reads follows them (`followedByRead`): "$1m, grouped by custodian" passes, "$1m, roughly" and
- * "$1m with a margin" don't.
+ * "$1m with a margin" don't. "Without" before "a", "an" or "any" is not passed over: it starts an empty form's words,
+ * as "no" does after "with", so "over $1m without an advisor" reads as "over $1m with no advisor" (order plan, 12 D).
  */
 const JOINERS =
-  /(?:[\s,;.]|[-–](?= )|\b(?:and|or|but|then|also|with|without|at|in|for|from|where|whose|that|which|who|by|of|on|the|all|only|just|to|is|are|has|have|having|please)\b)*/y;
+  /(?:[\s,;.]|[-–](?= )|\b(?:and|or|but|then|also|with|without(?! (?:a|an|any)\b)|at|in|for|from|where|whose|that|which|who|by|of|on|the|all|only|just|to|is|are|has|have|having|please)\b)*/y;
 /** Words that start something GridCue reads: a view verb or a direction. */
 const VIEW_WORD =
   /(?:show|only|keep|hide|unhide|group|sort|order|filter|where|display|list|include|exclude|clear|reset|remove|largest|biggest|smallest|highest|lowest|top|bottom|first|last|ascending|descending|asc|desc)(?:ed|s)?\b/y;
