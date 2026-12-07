@@ -1659,12 +1659,22 @@ export const compile = (c: CompileInput): ViewPlan => {
         if (!applies(fn)) return undefined;
         return { by, fn, direction };
       };
+      // The Row Noun's own words read as the rows beside a code-read filter. Only those words are dropped: a longer name
+      // of the same column elsewhere in the part still names it.
+      const rowNounWords = new Set<Mention>();
       for (const m of own.filter((x) => x.ambiguous)) {
         const col = column(m.columnId);
         if (!col) continue;
         // Beside a code-read filter the Row Noun is placed as the rows (spec 4.2), so it names no column of another
-        // change: in "show the advisor column for large accounts", "accounts" is no Account number column.
+        // change: in "show the advisor column for large accounts", "accounts" is no Account number column. In "show the
+        // account number column for large accounts", "account number" still is: the column is dropped, and its other
+        // names are left out of the check for unused words, only when no other words name it.
         if (beside && isRowNoun(clause, m, c.schema.rowNoun)) {
+          rowNounWords.add(m);
+          const namedElsewhere = own.some(
+            (o) => o !== m && o.columnId === col.id && o.valueId === undefined && !isRowNoun(clause, o, c.schema.rowNoun),
+          );
+          if (namedElsewhere) continue;
           readAsRows.add(col.id);
           evidence.push({ key: `dropped:${key}.mention`, selectedId: col.id, confidence: 1, source: "deterministic" });
           continue;
@@ -1731,7 +1741,9 @@ export const compile = (c: CompileInput): ViewPlan => {
       // is the rows, never the column to sort or group by.
       const rowNounLeft = (m: Mention) => !!m.ambiguous && /^ (?:sorted|ordered|grouped|sort|order|group)\b/.test(clause.text.slice(m.end));
       for (const id of new Set(
-        own.filter((m) => m.valueId === undefined && !readAsRows.has(m.columnId) && !rowNounLeft(m)).map((m) => m.columnId),
+        own
+          .filter((m) => m.valueId === undefined && !rowNounWords.has(m) && !readAsRows.has(m.columnId) && !rowNounLeft(m))
+          .map((m) => m.columnId),
       )) {
         const score = scored.get(id);
         if (score !== undefined && score < MENTION_FLOOR && !supported(id)) {
