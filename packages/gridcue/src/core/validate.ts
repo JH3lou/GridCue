@@ -112,8 +112,8 @@ const TOTAL_KINDS: Partial<Record<AggregationSpec["function"], ReadonlySet<strin
   sum: new Set(["number", "currency"]),
   avg: new Set(["number", "currency", "percent"]),
 };
-/** The functions a Grid Adapter applies when its capabilities don't say (ADR 0030). */
-const DEFAULT_TOTAL_FUNCTIONS: ReadonlyArray<AggregationSpec["function"]> = ["sum", "avg"];
+/** The functions a Grid Adapter applies when its capabilities don't say (ADR 0030). The compiler reads the same default. */
+export const DEFAULT_TOTAL_FUNCTIONS: ReadonlyArray<AggregationSpec["function"]> = ["sum", "avg"];
 
 /**
  * Why a total can't be shown on a column of this kind, as the words a User reads, or `undefined` when it fits. A sum

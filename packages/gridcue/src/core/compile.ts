@@ -29,6 +29,7 @@ import { type DeclaredName, type LocalValueRef, type LocalValuesPart, MAX_LOCAL_
 import { LEAVES_OUT, LITERAL_COLUMN_KINDS, type Mention } from "./mentions";
 import {
   type Clause,
+  comparisonSpans,
   directionBySize,
   directionFromSizeAlone,
   type Literal,
@@ -88,7 +89,7 @@ import {
 import { REVERSAL_WORDING, unknownTerm } from "./terms";
 import { escapeRegExp } from "./text-match";
 import { unusedReadings } from "./unused";
-import { totalKindIssue } from "./validate";
+import { DEFAULT_TOTAL_FUNCTIONS, totalKindIssue } from "./validate";
 import {
   nameQuestion,
   namesEveryRow,
@@ -172,6 +173,15 @@ export interface CompileInput {
    * here.
    */
   operations?: readonly string[];
+  /**
+   * The total functions the grid applies (its adapter's `aggregationFunctions`). Left out, a sum and an average, as
+   * validation reads it. On a grid that lists `aggregation.set`, a totals code read with a function not here asks "This
+   * grid can't show the average of Concentration." with no choices, and nothing applies. The question for a total that
+   * doesn't fit its column's kind offers its average only where an average is here; otherwise it asks "Concentration
+   * can't be totalled." with no choices. A ranked-group question offers to rank by a total only where the function that
+   * fits the column is here.
+   */
+  aggregationFunctions?: readonly AggregationSpec["function"][];
   newId: (prefix: string) => string;
 }
 
@@ -747,6 +757,17 @@ export const compile = (c: CompileInput): ViewPlan => {
   // Parts whose totals don't fit their column's kind (ADR 0030), with the question each asks, or the User's "No".
   const totalsKindAsks = new Map<number, Clarification>();
   const lists = (op: string) => (c.operations ?? MVP_OPERATIONS).includes(op);
+  /** Whether the grid applies a total function (its adapter's `aggregationFunctions`, ADR 0029). */
+  const applies = (fn: AggregationSpec["function"]) => (c.aggregationFunctions ?? DEFAULT_TOTAL_FUNCTIONS).includes(fn);
+  /** The first total a reading asks for with a function the grid doesn't apply. */
+  const unapplied = (r: ViewWordsReading) =>
+    r.operations.flatMap((op) => (op.type === "aggregation.set" ? op.aggregations : [])).find((a) => !applies(a.function));
+  /** The question for such a total: nothing applies, and there is no choice to offer. */
+  const cantShow = (clauseIndex: number, total: AggregationSpec): Clarification => ({
+    id: `c${clauseIndex}.total.kind`,
+    prompt: `This grid can't show the ${total.function === "avg" ? "average" : "total"} of ${column(total.columnId)?.label ?? total.columnId}.`,
+    required: true,
+  });
   // An MVP operation other than grouping that the grid doesn't list, such as one a Query Adapter's `without` takes out
   // (order plan, section 11). The provider is offered it (`operationsAskedFor`), so every part is read and compiled as
   // on a grid that lists it, questions included. A part that settles on a family that needs it, or compiles to it, is
@@ -774,10 +795,14 @@ export const compile = (c: CompileInput): ViewPlan => {
       const kindKey = `c${clause.index}.total.kind`;
       const labelOf = (id: string) => column(id)?.label ?? id;
       // "Yes" averages every column the part totals that can't be totalled, so the question names each of them. One
-      // that no average fits is said on its own, with no choices.
-      const noFit = misfit.misfits.find((m) => !m.fits);
+      // that no average fits, or one on a grid that applies no average, is said on its own, with no choices. So is a
+      // total of another column in the part that the grid doesn't apply: "Yes" would end there.
+      const noFit = misfit.misfits.find((m) => !m.fits || !applies(m.fits));
+      const blocked = noFit ? undefined : unapplied(misfit.reading);
       const labels = [...new Set(misfit.misfits.map((m) => m.columnId))].map(labelOf);
-      if (!noFit && answers[kindKey] === "avg") {
+      if (blocked) {
+        totalsKindAsks.set(clause.index, cantShow(clause.index, blocked));
+      } else if (!noFit && answers[kindKey] === "avg") {
         reading = misfit.reading;
         evidence.push({ key: kindKey, selectedId: "avg", confidence: 1, source: "user" });
         confidences.push(1);
@@ -812,7 +837,11 @@ export const compile = (c: CompileInput): ViewPlan => {
     const next = c.input.clauses.find((x) => x.index === clause.index + 1);
     const runsOn =
       reading?.operations.every((op) => lists(op.type)) === true ? pinListRunsOn(reading, next, allMentions, c.schema) : undefined;
-    if (reading && runsOn !== undefined) {
+    // A total with a function the grid doesn't apply ("average concentration" where it applies only a sum) asks, with no
+    // choices, on a grid that lists totals. On any other grid the request ends in "This grid can't show totals." (below).
+    const cantTotal = reading && own && runsOn === undefined && lists("aggregation.set") ? unapplied(reading) : undefined;
+    if (cantTotal) totalsKindAsks.set(clause.index, cantShow(clause.index, cantTotal));
+    else if (reading && runsOn !== undefined) {
       if (own) viewWordsAsks.set(clause.index, runsOn);
     } else if (reading && own) viewWordsOf.set(clause.index, reading);
     else if (!reading) {
@@ -1599,7 +1628,7 @@ export const compile = (c: CompileInput): ViewPlan => {
       // The third choice (spec 5.4; ADR 0030): rank the records by a total. Offered only on a grid that shows totals,
       // groups and sorts, for a request that says which way ("largest", "smallest"), by the one column the part names,
       // or else the one the provider picks with confidence, or else the column its ranking word is made from ("most
-      // concentrated"), or else the Host's main value column for a size word (`defaultMeasure`). That column must take a total and a sort. A sum where its kind takes one, else an average.
+      // concentrated"), or else the Host's main value column for a size word (`defaultMeasure`). That column must take a total and a sort. A sum where its kind takes one, else an average, and only where the grid applies it.
       // The records' own column must take a grouping.
       const rankFor = (entity: ColumnDescriptor) => {
         const direction = clause.direction;
@@ -1626,14 +1655,26 @@ export const compile = (c: CompileInput): ViewPlan => {
               : undefined;
         if (!fits(by)) return undefined;
         const fn: "sum" | "avg" = totalKindIssue(by, "sum") === undefined ? "sum" : "avg";
+        // On a grid that doesn't apply that function there is no such ranking, and no other function stands in for it.
+        if (!applies(fn)) return undefined;
         return { by, fn, direction };
       };
+      // The Row Noun's own words read as the rows beside a code-read filter. Only those words are dropped: a longer name
+      // of the same column elsewhere in the part still names it.
+      const rowNounWords = new Set<Mention>();
       for (const m of own.filter((x) => x.ambiguous)) {
         const col = column(m.columnId);
         if (!col) continue;
         // Beside a code-read filter the Row Noun is placed as the rows (spec 4.2), so it names no column of another
-        // change: in "show the advisor column for large accounts", "accounts" is no Account number column.
+        // change: in "show the advisor column for large accounts", "accounts" is no Account number column. In "show the
+        // account number column for large accounts", "account number" still is: the column is dropped, and its other
+        // names are left out of the check for unused words, only when no other words name it.
         if (beside && isRowNoun(clause, m, c.schema.rowNoun)) {
+          rowNounWords.add(m);
+          const namedElsewhere = own.some(
+            (o) => o !== m && o.columnId === col.id && o.valueId === undefined && !isRowNoun(clause, o, c.schema.rowNoun),
+          );
+          if (namedElsewhere) continue;
           readAsRows.add(col.id);
           evidence.push({ key: `dropped:${key}.mention`, selectedId: col.id, confidence: 1, source: "deterministic" });
           continue;
@@ -1700,7 +1741,9 @@ export const compile = (c: CompileInput): ViewPlan => {
       // is the rows, never the column to sort or group by.
       const rowNounLeft = (m: Mention) => !!m.ambiguous && /^ (?:sorted|ordered|grouped|sort|order|group)\b/.test(clause.text.slice(m.end));
       for (const id of new Set(
-        own.filter((m) => m.valueId === undefined && !readAsRows.has(m.columnId) && !rowNounLeft(m)).map((m) => m.columnId),
+        own
+          .filter((m) => m.valueId === undefined && !rowNounWords.has(m) && !readAsRows.has(m.columnId) && !rowNounLeft(m))
+          .map((m) => m.columnId),
       )) {
         const score = scored.get(id);
         if (score !== undefined && score < MENTION_FLOOR && !supported(id)) {
@@ -2310,7 +2353,7 @@ export const compile = (c: CompileInput): ViewPlan => {
           const wordsBeforeRows = !!beforeWhere && !/^(?:(?:the|all|any|those|these)\s+)*\S+$/.test(beforeWhere);
           // A next part that begins with "where" ("hide northgate accounts where gain is below $0") says which of the rows
           // left out to leave out: read as a second filter, it would keep the wrong rows.
-          const whereNext = /^\s*where\b/.test(c.input.clauses.find((n) => n.index === clause.index + 1)?.text ?? "");
+          const whereNext = whereFollows(c.input.clauses, clause);
           // A code-read filter is never read where rows are left out (spec 4.1): "hide accounts with no advisor" asks.
           if (
             excluding &&
@@ -2538,7 +2581,7 @@ export const compile = (c: CompileInput): ViewPlan => {
           });
           // "Over $1m or at Northgate": filters always combine with "and", so either-or across columns is asked about.
           // "Northgate or Harborline" is one column, and one filter.
-          if (eitherAcrossColumns(clause.text, sides)) {
+          if (eitherAcrossColumns(clause, sides)) {
             clarifications.push({
               id: `${key}.either`,
               prompt: EITHER_PROMPT,
@@ -2703,8 +2746,20 @@ export const compile = (c: CompileInput): ViewPlan => {
             if (base.length > 0) note(`${key}.adds`, "group", res.adds ?? 0, "provider");
             if (current?.type === "group.set") current.columnIds.push(...ids.filter((id) => !current.columnIds.includes(id)));
             else operations.push({ type: "group.set", columnIds: [...base, ...ids.filter((id) => !base.includes(id))] });
-          } else if (family === "columns.hide") operations.push({ type: "columns.hide", columnIds: ids });
-          else if (family === "columns.show") operations.push({ type: "columns.show", columnIds: ids });
+          } else if (family === "columns.hide") {
+            // "Hide concentration where market value is over $1m": a column is hidden for every row, so the "where" part
+            // after it may say which rows to leave out, or which to keep with the column hidden. Either reading would
+            // show a view the User may not have asked for, so the part asks, as "hide <rows> where …" can.
+            if (whereFollows(c.input.clauses, clause)) {
+              clarifications.push({
+                id: `${key}.hideWhere`,
+                prompt: hideWherePrompt(listed(ids.map((id) => column(id)?.label ?? id))),
+                required: true,
+              });
+              continue;
+            }
+            operations.push({ type: "columns.hide", columnIds: ids });
+          } else if (family === "columns.show") operations.push({ type: "columns.show", columnIds: ids });
           else if (family === "columns.only") {
             const hideable = (id: string) => column(id)?.capabilities.includes("hide") ?? false;
             const others = c.state.visibleColumnIds.filter((id) => !ids.includes(id) && hideable(id));
@@ -3140,6 +3195,13 @@ const beforeViewWords = (
 
 const EXCLUDE_PROMPT = "GridCue can only leave out rows that match one simple condition. Ask for the rows to keep instead.";
 const KEEP_FORM_PROMPT = "GridCue can't tell whether the view already has that filter. Clear the filters, then ask for it again.";
+/** The question for "hide <columns> where …", which may hide the columns or leave rows out. */
+const hideWherePrompt = (names: string) =>
+  `GridCue hides a column for every row, not only where something is true. Say “hide ${names}” on its own, or ask for the rows to keep.`;
+
+/** Whether the part after this one starts with "where": "hide concentration where market value is over $1m". */
+const whereFollows = (clauses: readonly { index: number; text: string }[], clause: { index: number }) =>
+  /^\s*where\b/.test(clauses.find((n) => n.index === clause.index + 1)?.text ?? "");
 
 /** A code-read filter, as `readCodeFilters` gives it, and not a span alone. */
 const isCodeReadFilter = (r: CodeReadSpan | CodeReadFilter): r is CodeReadFilter => "predicate" in r;
@@ -3847,11 +3909,23 @@ const KIND_WORDS: Record<string, string> = {
 const OR_QUALIFIER =
   / (?:so|more|less|above|below|over|under|higher|lower|greater|fewer|better|worse|thereabouts|equal)\b(?! ?(?:than )?[-−$\d])/y;
 const AMOUNT_TAIL = /\d ?(?:(?:k|thousand|mm|m|million|bn|b|billion) ?)?(?:(?:%|percent|dollars) ?)?$/;
+/**
+ * "At or above", "at or below", "greater than or equal to" and "less than or equal to", read before an amount as "at
+ * least" and "at most": their "or" joins no conditions.
+ */
+const AT_OR = /^(?:at or (?:above|below)|(?:greater|less) than or equal to)\b/i;
 /** Whether an "or" sits between two conditions on different columns: "value over $1m or gain over $50k". */
-const eitherAcrossColumns = (text: string, sides: ReadonlyArray<{ at: number; columnId: string }>): boolean => {
-  const bare = unquoted(text);
+const eitherAcrossColumns = (clause: Clause, sides: ReadonlyArray<{ at: number; columnId: string }>): boolean => {
+  const bare = unquoted(clause.text);
+  // "Northgate and gain at or above $50k" has no either-or in it. Only the words read as an amount's comparison are
+  // passed over: "at or above" with no amount after it, or with a negation before it, is not. "On or after" and "on or
+  // before" still ask.
+  const atOr = clause.literals
+    .flatMap((lit) => comparisonSpans(clause.text, lit, bare))
+    .filter((s) => AT_OR.test(bare.slice(s.start, s.end)));
   for (const m of bare.matchAll(/\bor\b/g)) {
     const at = m.index ?? 0;
+    if (atOr.some((s) => at > s.start && at < s.end)) continue;
     OR_QUALIFIER.lastIndex = at + 2;
     if (AMOUNT_TAIL.test(bare.slice(Math.max(0, at - 16), at)) && OR_QUALIFIER.test(bare)) continue;
     const left = sides

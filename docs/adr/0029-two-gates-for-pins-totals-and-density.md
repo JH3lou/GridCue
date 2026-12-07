@@ -13,7 +13,7 @@ So the two gates answer two different questions. The column gate asks whether th
 
 A request for something the grid doesn't draw ends in a question with no choices, such as "This grid can't pin columns." Nothing in the request applies, the other parts included. It comes from one piece of code that every Grid Adapter shares, and the protocol does not change. It is not an Unsupported Segment, which stays for requests outside the view-only rule. The other way was a new unsupported kind in the protocol. The owner approved the question.
 
-An adapter that lists `aggregation.set` may also say which total functions it applies, in `aggregationFunctions` beside its operations. Left out, it means a sum and an average, which is what both shipped adapters apply, so their capabilities and the provider request stay as they were. A plan with any other function is not valid on that grid. The protocol keeps min, max and count; no request produces them.
+An adapter that lists `aggregation.set` may also say which total functions it applies, in `aggregationFunctions` beside its operations. Left out, it means a sum and an average, which is what both shipped adapters apply, so their capabilities and the provider request stay as they were. A plan with any other function is not valid on that grid. The compiler reads the same list, which the Controller passes from the adapter, so a request for a total the grid doesn't apply asks a question with no choices, and no question offers a choice that would end there (owner's ruling, 2026-11-25). The protocol keeps min, max and count; no request produces them.
 
 A count is different. The Rows Adapter drops the rows itself, so it lists `limit.set` with no option. The TanStack Table adapter's count goes through `renders` (ADR 0027).
 

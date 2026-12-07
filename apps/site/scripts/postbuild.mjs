@@ -30,9 +30,11 @@ writeFileSync(
     .map((path) => `  <url><loc>${ORIGIN}${path}</loc></url>`)
     .join("\n")}\n</urlset>\n`,
 );
+// Content Signals (contentsignals.org): the Site is public docs and synthetic data, published for search engines,
+// for AI tools answering a question (llms.txt, the Markdown pages) and for models to learn GridCue's API.
 writeFileSync(
   join(OUT, "robots.txt"),
-  `User-agent: *\nAllow: /\nContent-Signal: ai-train=no, search=yes, ai-input=no\n\nSitemap: ${ORIGIN}/sitemap.xml\n`,
+  `User-agent: *\nAllow: /\nContent-Signal: ai-train=yes, search=yes, ai-input=yes\n\nSitemap: ${ORIGIN}/sitemap.xml\n`,
 );
 console.log(`Post-build: 404.html, sitemap.xml (${pages.length} pages), robots.txt.`);
 

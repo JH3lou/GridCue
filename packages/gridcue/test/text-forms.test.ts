@@ -904,19 +904,25 @@ describe("a column asked for beside a form", () => {
   });
 
   it("is ready when the plan holds a change for the column", async () => {
-    // The hide is a part of its own, and holds its column.
-    expect(await planOf('hide advisor where advisor is exactly "Avery Lane"')).toEqual([
-      "columns.hide advisor_name",
+    // The hide is a part of its own, and holds its column. Right before "where", it asks (order plan, 12 D).
+    expect(await planOf('show accounts where advisor is exactly "Avery Lane" and hide advisor')).toEqual([
       "filter advisor_name eq avery lane",
+      "columns.hide advisor_name",
     ]);
-    expect(await planOf('hide owner where owner is exactly "Avery Lane"', vendorPeople)).toEqual([
+    expect(await planOf('show entries where owner is exactly "Avery Lane" and hide owner', vendorPeople)).toEqual([
+      "filter owner eq avery lane",
+      "columns.hide owner",
+    ]);
+    expect(await planOf('hide owner, then show entries where owner is exactly "Avery Lane"', vendors)).toEqual([
       "columns.hide owner",
       "filter owner eq avery lane",
     ]);
-    expect(await planOf('hide owner where owner is exactly "Avery Lane"', vendors)).toEqual([
-      "columns.hide owner",
-      "filter owner eq avery lane",
-    ]);
+    for (const [text, schema] of [
+      ['hide advisor where advisor is exactly "Avery Lane"', wealth],
+      ['hide owner where owner is exactly "Avery Lane"', vendorPeople],
+      ['hide owner where owner is exactly "Avery Lane"', vendors],
+    ] as const)
+      expect((await propose(text, schema)).status, text).toBe("needs_clarification");
     // "Show gain over $50k" chooses rows by Unrealized gain: the plan filters on it.
     expect(await planOf("show gain over $50k where advisor is empty")).toEqual([
       "filter unrealized_gain gt 50000",

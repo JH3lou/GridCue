@@ -83,6 +83,12 @@ export interface EvalCase {
    */
   renders?: Array<"pinning" | "density" | "totals">;
   /**
+   * With `renders` that holds "totals": runs on a grid whose adapter lists these in `aggregationFunctions`, as a Host's
+   * adapter that applies fewer total functions than a sum and an average says it (ADR 0029). Its other capabilities are
+   * the adapter's own. A case without it runs on a grid that applies both, as before.
+   */
+  aggregationFunctions?: Array<"sum" | "avg">;
+  /**
    * With `renders`: what the same request must read on a grid without it, where that is not derived from `expect`. One
    * kind of case needs it (order plan, section 11): words that are a pin or density form but for a name of the Host's
    * ("compact view" where the Host names a size class Compact). On a grid that draws density they are in doubt and
@@ -289,6 +295,15 @@ const withoutGrouping = <A extends GridAdapter>(adapter: A): A => ({
   },
 });
 
+/**
+ * A grid that applies only `functions` among the totals, built as a Host would build one: the adapter with
+ * `aggregationFunctions` in its capabilities. Everything else is the adapter's own.
+ */
+const withTotalFunctions = <A extends GridAdapter>(adapter: A, functions: NonNullable<EvalCase["aggregationFunctions"]>): A => ({
+  ...adapter,
+  getCapabilities: () => ({ ...adapter.getCapabilities(), aggregationFunctions: [...functions] }),
+});
+
 /** The House Terms a case runs with: its schema's declared terms when it says `terms: true`, else none. */
 export const houseTermsFor = (c: Pick<EvalCase, "schema" | "terms">): EvalHouseTerm[] | undefined => {
   if (!c.terms) return undefined;
@@ -330,20 +345,26 @@ export type Verdict = "exact" | "safe_abstention" | "rejected" | "mismatch" | "u
  * The cases of `cases-review-fixes-heldout-r2.jsonl` labelled to ask where the code is ready, each the owner's decision,
  * not a defect; the order plan's section 12 D records them. The set passes with these ready, and fails on any other
  * wrong view.
- * - "hide <a column> where <a condition>" hides the column and adds the filter, the reading the docs give for it.
  * - A count said after a grouping is ready, as the count's spec has it: a grouping does not change which rows a count
  *   keeps.
+ * Six more, "hide <a column> where <a condition>", were here until the owner's ruling (order plan, section 12 D): they
+ * ask now, as their labels say, and `cases-hide-column-where.jsonl` holds the forms around them.
  */
-export const REVIEW_R2_FOR_THE_OWNER: readonly string[] = [
-  "rf2-hide-column-where-01",
-  "rf2-hide-column-where-02",
-  "rf2-hide-column-where-03",
-  "rf2-hide-column-where-04",
-  "rf2-hide-column-where-06",
-  "rf2-hide-column-where-08",
-  "rf2-count-then-group-07",
-  "rf2-count-then-group-08",
-];
+export const REVIEW_R2_FOR_THE_OWNER: readonly string[] = ["rf2-count-then-group-07", "rf2-count-then-group-08"];
+
+/**
+ * The cases of `cases-hide-column-where.jsonl` that are older wrong views, which the fix for "hide <a column> where <a
+ * condition>" records and leaves as they are. Each is reported, not failed, and a listed case that stops being a wrong
+ * view fails, so the list never names more than it must.
+ * - "show only advisor where value is over $1m" filters Market value and drops the column change, as "just the advisor
+ *   where value is over $1m" does (order plan, 12 A).
+ */
+export const HIDE_COLUMN_WHERE_AS_BEFORE: readonly string[] = ["hcw-show-only-01"];
+
+/** Whether a case's wrong view is reported and not failed: the owner's decisions, or an older one a list records. */
+export const knownWrongView = (file: string, id: string): boolean =>
+  (file === "cases-review-fixes-heldout-r2.jsonl" && REVIEW_R2_FOR_THE_OWNER.includes(id)) ||
+  (file === "cases-hide-column-where.jsonl" && HIDE_COLUMN_WHERE_AS_BEFORE.includes(id));
 
 /**
  * The cases of `cases-query-without.jsonl` whose label the rule for a Query Adapter's `without` doesn't give (order
@@ -589,7 +610,8 @@ export const runCase = async (
     if (c.state) rows.setState((view) => ({ ...view, ...c.state }));
     grid = rows;
   }
-  const adapter = c.grid === "no-group" && options.adapter !== "query" && !c.without ? withoutGrouping(grid) : grid;
+  const ungrouped = c.grid === "no-group" && options.adapter !== "query" && !c.without ? withoutGrouping(grid) : grid;
+  const adapter = c.aggregationFunctions ? withTotalFunctions(ungrouped, c.aggregationFunctions) : ungrouped;
   const answer = c.providerAnswer;
   // A case with values reads its schema's Local Values; it throws for a schema that has none.
   const localValues = localValuesFor(c);
@@ -717,8 +739,11 @@ export const CANT_PROMPTS = {
   "aggregation.set": "This grid can't show totals.",
 } as const;
 
-/** A question only a grid that shows totals asks: "Concentration can't be totalled. Show its average instead?" */
-const TOTALS_QUESTION = /can't be totalled\./;
+/**
+ * A question only a grid that shows totals asks: "Concentration can't be totalled. Show its average instead?", and on
+ * one that applies fewer total functions, "This grid can't show the average of Concentration." (ADR 0029).
+ */
+const TOTALS_QUESTION = /can't be totalled\.|^This grid can't show the (?:total|average) of /;
 /** A choice only a grid that shows totals offers: "Rank households by total Market value" (operation set spec, 5.4). */
 const TOTALS_CHOICE = /^Rank .+ by (?:total|average) /;
 
@@ -966,8 +991,9 @@ export const passesOnQueryAdapter = (file: string, result: QueryCaseResult): boo
  * Rows Adapter, for `passesOnQueryAdapter` to judge. A case labelled for a grid that draws pins, density or totals runs on
  * both without `renders`, as `onGridWithoutRenders` moves it, since a default Query Adapter draws none of them; it also
  * runs with them on the Rows Adapter, for the rule a grid without `renders` is held to. Returns only `leftOut` for a case
- * whose starting view a default Query Adapter can't hold. The owner's decisions in the review fixes' second held-out set
- * are judged by the plan the Rows Adapter makes for them, as their label is not the owner's reading.
+ * whose starting view a default Query Adapter can't hold. The owner's decisions in the review fixes' second held-out set,
+ * and the older wrong views a list records (`knownWrongView`), are judged by the plan the Rows Adapter makes for them, as
+ * their label is not that reading.
  */
 export const runOnQueryAdapter = async (
   c: EvalCase,
@@ -981,9 +1007,8 @@ export const runOnQueryAdapter = async (
   const withRenders = moved ? await runCase(c, provider) : undefined;
   const rows = await runCase(run, provider);
   const query = await runCase(run, provider, createGridCue, { adapter: "query" });
-  const forTheOwner = file === "cases-review-fixes-heldout-r2.jsonl" && REVIEW_R2_FOR_THE_OWNER.includes(c.id);
   const reading =
-    forTheOwner && rows.status === "ready"
+    knownWrongView(file, c.id) && rows.status === "ready"
       ? stripIds(rows.plan?.operations ?? [])
       : ((moved?.exact ? moved.case.expect.operations : c.expect.operations) ?? []);
   const prompts = moved?.prompts ?? [];
