@@ -108,7 +108,7 @@ The owner approved the five ADRs' decisions on 2026-11-13, with the edits they m
 
 ### Task 2.2: `countRows` in the Controller (Opus)
 **Files:** `core/controller.ts`, `core/words.ts` (new: `rowCountText` only; the rest of the module comes in PR 4), `src/index.ts`, tests.
-- [ ] Tests first: a number, a promise, `undefined`, a throw, a rejection, a negative or fractional number, shown above total, a late answer for a replaced plan, the total kept per Revision, and that the Rows Shown reach no provider request, no audit event and no Preview `text`.
+- [ ] Tests first: a number, a promise, `undefined`, a throw, a rejection, a negative or fractional number, shown above total, a late answer for a replaced plan, a new total when the Host's rows change with no new Revision (the total is counted beside each plan's count, never kept), and that the Rows Shown reach no provider request, no audit event and no Preview `text`.
 - [ ] `countRows` is called after the Preview is set, never before. `rowCount` is set only while a ready plan is shown.
 - [ ] Bar on the dev views: exact on every one.
 

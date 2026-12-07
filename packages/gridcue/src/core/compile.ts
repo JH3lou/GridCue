@@ -29,6 +29,7 @@ import { type DeclaredName, type LocalValueRef, type LocalValuesPart, MAX_LOCAL_
 import { LEAVES_OUT, LITERAL_COLUMN_KINDS, type Mention } from "./mentions";
 import {
   type Clause,
+  comparisonSpans,
   directionBySize,
   directionFromSizeAlone,
   type Literal,
@@ -2332,7 +2333,7 @@ export const compile = (c: CompileInput): ViewPlan => {
           const wordsBeforeRows = !!beforeWhere && !/^(?:(?:the|all|any|those|these)\s+)*\S+$/.test(beforeWhere);
           // A next part that begins with "where" ("hide northgate accounts where gain is below $0") says which of the rows
           // left out to leave out: read as a second filter, it would keep the wrong rows.
-          const whereNext = /^\s*where\b/.test(c.input.clauses.find((n) => n.index === clause.index + 1)?.text ?? "");
+          const whereNext = whereFollows(c.input.clauses, clause);
           // A code-read filter is never read where rows are left out (spec 4.1): "hide accounts with no advisor" asks.
           if (
             excluding &&
@@ -2560,7 +2561,7 @@ export const compile = (c: CompileInput): ViewPlan => {
           });
           // "Over $1m or at Northgate": filters always combine with "and", so either-or across columns is asked about.
           // "Northgate or Harborline" is one column, and one filter.
-          if (eitherAcrossColumns(clause.text, sides)) {
+          if (eitherAcrossColumns(clause, sides)) {
             clarifications.push({
               id: `${key}.either`,
               prompt: EITHER_PROMPT,
@@ -2725,8 +2726,20 @@ export const compile = (c: CompileInput): ViewPlan => {
             if (base.length > 0) note(`${key}.adds`, "group", res.adds ?? 0, "provider");
             if (current?.type === "group.set") current.columnIds.push(...ids.filter((id) => !current.columnIds.includes(id)));
             else operations.push({ type: "group.set", columnIds: [...base, ...ids.filter((id) => !base.includes(id))] });
-          } else if (family === "columns.hide") operations.push({ type: "columns.hide", columnIds: ids });
-          else if (family === "columns.show") operations.push({ type: "columns.show", columnIds: ids });
+          } else if (family === "columns.hide") {
+            // "Hide concentration where market value is over $1m": a column is hidden for every row, so the "where" part
+            // after it may say which rows to leave out, or which to keep with the column hidden. Either reading would
+            // show a view the User may not have asked for, so the part asks, as "hide <rows> where …" can.
+            if (whereFollows(c.input.clauses, clause)) {
+              clarifications.push({
+                id: `${key}.hideWhere`,
+                prompt: hideWherePrompt(listed(ids.map((id) => column(id)?.label ?? id))),
+                required: true,
+              });
+              continue;
+            }
+            operations.push({ type: "columns.hide", columnIds: ids });
+          } else if (family === "columns.show") operations.push({ type: "columns.show", columnIds: ids });
           else if (family === "columns.only") {
             const hideable = (id: string) => column(id)?.capabilities.includes("hide") ?? false;
             const others = c.state.visibleColumnIds.filter((id) => !ids.includes(id) && hideable(id));
@@ -3162,6 +3175,13 @@ const beforeViewWords = (
 
 const EXCLUDE_PROMPT = "GridCue can only leave out rows that match one simple condition. Ask for the rows to keep instead.";
 const KEEP_FORM_PROMPT = "GridCue can't tell whether the view already has that filter. Clear the filters, then ask for it again.";
+/** The question for "hide <columns> where …", which may hide the columns or leave rows out. */
+const hideWherePrompt = (names: string) =>
+  `GridCue hides a column for every row, not only where something is true. Say “hide ${names}” on its own, or ask for the rows to keep.`;
+
+/** Whether the part after this one starts with "where": "hide concentration where market value is over $1m". */
+const whereFollows = (clauses: readonly { index: number; text: string }[], clause: { index: number }) =>
+  /^\s*where\b/.test(clauses.find((n) => n.index === clause.index + 1)?.text ?? "");
 
 /** A code-read filter, as `readCodeFilters` gives it, and not a span alone. */
 const isCodeReadFilter = (r: CodeReadSpan | CodeReadFilter): r is CodeReadFilter => "predicate" in r;
@@ -3869,11 +3889,23 @@ const KIND_WORDS: Record<string, string> = {
 const OR_QUALIFIER =
   / (?:so|more|less|above|below|over|under|higher|lower|greater|fewer|better|worse|thereabouts|equal)\b(?! ?(?:than )?[-−$\d])/y;
 const AMOUNT_TAIL = /\d ?(?:(?:k|thousand|mm|m|million|bn|b|billion) ?)?(?:(?:%|percent|dollars) ?)?$/;
+/**
+ * "At or above", "at or below", "greater than or equal to" and "less than or equal to", read before an amount as "at
+ * least" and "at most": their "or" joins no conditions.
+ */
+const AT_OR = /^(?:at or (?:above|below)|(?:greater|less) than or equal to)\b/i;
 /** Whether an "or" sits between two conditions on different columns: "value over $1m or gain over $50k". */
-const eitherAcrossColumns = (text: string, sides: ReadonlyArray<{ at: number; columnId: string }>): boolean => {
-  const bare = unquoted(text);
+const eitherAcrossColumns = (clause: Clause, sides: ReadonlyArray<{ at: number; columnId: string }>): boolean => {
+  const bare = unquoted(clause.text);
+  // "Northgate and gain at or above $50k" has no either-or in it. Only the words read as an amount's comparison are
+  // passed over: "at or above" with no amount after it, or with a negation before it, is not. "On or after" and "on or
+  // before" still ask.
+  const atOr = clause.literals
+    .flatMap((lit) => comparisonSpans(clause.text, lit, bare))
+    .filter((s) => AT_OR.test(bare.slice(s.start, s.end)));
   for (const m of bare.matchAll(/\bor\b/g)) {
     const at = m.index ?? 0;
+    if (atOr.some((s) => at > s.start && at < s.end)) continue;
     OR_QUALIFIER.lastIndex = at + 2;
     if (AMOUNT_TAIL.test(bare.slice(Math.max(0, at - 16), at)) && OR_QUALIFIER.test(bare)) continue;
     const left = sides

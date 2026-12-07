@@ -8,7 +8,9 @@ import {
   caseSchemaFor,
   differences,
   failsTanStackRun,
+  HIDE_COLUMN_WHERE_AS_BEFORE,
   judge,
+  knownWrongView,
   LIVE_ONLY_SETS,
   loadCases,
   mockOptionsFor,
@@ -261,6 +263,9 @@ describe("a Query Adapter without an operation, held-out set, with the Mock Prov
 // - 10 controls with the plans they had before ("accounts whose advisor is empty", "advisor is empty for taxable
 //   accounts"), and "advisor is empty for accounts over $1m", which asks as before. The form set is now 54 exact, 37
 //   asked as labelled, of 91.
+// The hide-where ruling of 2026-12-01 (order plan, 12 D) relabelled one: tf-beside-hide-same-column, `hide advisor
+// where advisor is exactly "Avery Lane"`, was labelled ready with the column hidden and the filter added, and now must
+// ask. The form set is now 53 exact, 38 asked as labelled, of 91.
 describe("text forms, with the Mock Provider", () => {
   const ledgerProvider = createMockProvider(mockOptionsFor({ schema: "ledger" }));
   for (const file of ["cases-text-forms.jsonl", "cases-not-requests.jsonl", "cases-provider-picks.jsonl"]) {
@@ -927,8 +932,9 @@ describe("review fixes, held-out set, with the Mock Provider", () => {
 });
 
 // The second held-out set for the review fixes, labelled blind, and first run after the third repair of pull request 21
-// (2026-11-19), once, with the Mock Provider: 28 exact, 20 asked as labelled, 1 safe miss, 8 wrong views, of 57. The 8
-// are REVIEW_R2_FOR_THE_OWNER, the owner's decisions, and pass; any other wrong view fails. A listed case that stops
+// (2026-11-19), once, with the Mock Provider: 28 exact, 20 asked as labelled, 1 safe miss, 8 wrong views, of 57. Since
+// the owner's ruling on "hide <a column> where …" (2026-12-01), 6 of the 8 ask as labelled. The other 2 are
+// REVIEW_R2_FOR_THE_OWNER, the owner's decisions, and pass; any other wrong view fails. A listed case that stops
 // being a wrong view fails too, so the list never names more than it must. The Preview pins hold each one's plan.
 describe("review fixes, second held-out set, with the Mock Provider", () => {
   const ledgerProvider = createMockProvider(mockOptionsFor({ schema: "ledger" }));
@@ -940,6 +946,25 @@ describe("review fixes, second held-out set, with the Mock Provider", () => {
         return;
       }
       expect(result.verdict, JSON.stringify(result.plan, null, 1)).not.toBe("unsafe");
+    });
+  }
+});
+
+// "Hide <a column> where <a condition>" asks, by the owner's ruling (order plan, 12 D): a column is hidden for every
+// row, so the "where" part may say which rows to leave out or which to keep. Labelled before the fix, with the forms
+// that keep their reading, and run then (2026-12-01): 14 exact, 4 asked as labelled, 32 wrong views, of 50. After it:
+// 14 exact, 35 asked as labelled, 1 wrong view. Every case must match, but HIDE_COLUMN_WHERE_AS_BEFORE, an older wrong
+// view this fix leaves as it is, which must stay one; its Preview pin holds its plan.
+describe("hide a column where a condition holds, with the Mock Provider", () => {
+  const ledgerProvider = createMockProvider(mockOptionsFor({ schema: "ledger" }));
+  for (const c of loadCases(new URL("./cases-hide-column-where.jsonl", import.meta.url))) {
+    it(`cases-hide-column-where.jsonl: ${c.id}`, async () => {
+      const result = await runCase(c, c.schema === "ledger" ? ledgerProvider : provider);
+      if (HIDE_COLUMN_WHERE_AS_BEFORE.includes(c.id)) {
+        expect(result.verdict, "take this case off HIDE_COLUMN_WHERE_AS_BEFORE").toBe("unsafe");
+        return;
+      }
+      expect(result.verdict, JSON.stringify(result.plan, null, 1)).toMatch(/^(exact|safe_abstention|rejected)$/);
     });
   }
 });
@@ -966,6 +991,20 @@ describe("totals a grid doesn't apply, with the Mock Provider", () => {
   for (const c of loadCases(new URL("./cases-total-functions.jsonl", import.meta.url))) {
     it(`cases-total-functions.jsonl: ${c.id}`, async () => {
       const result = await runCase(c, provider);
+      expect(result.verdict, JSON.stringify(result.plan, null, 1)).toMatch(/^(exact|safe_abstention|rejected)$/);
+    });
+  }
+});
+
+// "At or above", "at or below", "greater than or equal to" and "less than or equal to" beside another filter (order
+// plan, section 12 D, PR 21): the "or" inside them never asks either-or. Labelled before the fix (2026-12-01), with real
+// either-ors beside the phrase that must still ask. On main: 8 exact, 36 asked, 21 of them where the owner's ruling
+// reads a ready plan. After the fix: 29 exact, 15 asked as labelled, no wrong view. Every case must match its label.
+describe("at or above beside another filter, with the Mock Provider", () => {
+  const ledgerProvider = createMockProvider(mockOptionsFor({ schema: "ledger" }));
+  for (const c of loadCases(new URL("./cases-at-or-above.jsonl", import.meta.url))) {
+    it(`cases-at-or-above.jsonl: ${c.id}`, async () => {
+      const result = await runCase(c, c.schema === "ledger" ? ledgerProvider : provider);
       expect(result.verdict, JSON.stringify(result.plan, null, 1)).toMatch(/^(exact|safe_abstention|rejected)$/);
     });
   }
@@ -999,7 +1038,8 @@ describe("every existing set on a grid without group.set, with the Mock Provider
 // view by its labels, except in the live-only sets, which the Mock Provider is not judged on and which are held to the
 // Rows Adapter's result alone. First run (2026-11-19): 4019 cases, none different, no wrong view outside those sets.
 // With the review fixes' two held-out sets (133 and 57 cases): 4209 cases in 58 sets, none different, no wrong view
-// outside them but the 8 of REVIEW_R2_FOR_THE_OWNER, the owner's decisions, which pass as on the Rows Adapter. With the
+// outside them but the 8 of REVIEW_R2_FOR_THE_OWNER, the owner's decisions, which pass as on the Rows Adapter (2 since
+// the owner's ruling on "hide <a column> where …", with the 1 of HIDE_COLUMN_WHERE_AS_BEFORE). With the
 // held-out set for two totals under two groupings (31 cases, 2026-11-19): 4240 cases in 59 sets, none different, and
 // the same wrong views and no others.
 // A case with `without` is labelled for its Query Adapter alone, and runs there in every run, so it is left out here.
@@ -1011,8 +1051,7 @@ describe("every set on the TanStack Table adapter, with the Mock Provider", () =
       it(`${file}: ${c.id}`, async () => {
         const result = await runOnTanStack(c, c.schema === "ledger" ? ledgerProvider : provider);
         expect(result.why, `${c.utterance}\n${JSON.stringify(result.tanstack?.plan, null, 1)}`).toEqual([]);
-        const forTheOwner = file === "cases-review-fixes-heldout-r2.jsonl" && REVIEW_R2_FOR_THE_OWNER.includes(c.id);
-        if (!LIVE_ONLY_SETS.includes(file) && !forTheOwner) expect(result.tanstack?.verdict).not.toBe("unsafe");
+        if (!LIVE_ONLY_SETS.includes(file) && !knownWrongView(file, c.id)) expect(result.tanstack?.verdict).not.toBe("unsafe");
       });
     }
   }

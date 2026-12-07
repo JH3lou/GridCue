@@ -3,6 +3,8 @@
 ## Unreleased
 
 - `CompileInput` takes an optional `aggregationFunctions`, a sum and an average when left out, and the Controller passes the adapter's. On a grid whose adapter applies fewer total functions, "average concentration" asks "This grid can't show the average of Concentration." with no choices instead of ending unsupported after its Preview, and a question no longer offers "Yes" to an average or a ranking by a total the grid can't show.
+- "At or above", "at or below", "greater than or equal to" and "less than or equal to" before an amount no longer ask "not either one" beside another filter: "Northgate and gain at or above $50k" filters both. A real "or" between two filters still asks.
+- "Hide concentration where market value is over $1m" asks instead of hiding the column and showing only those rows, which was the opposite of what a User who meant the rows asked for. A column's name between "hide" and "where" asks "GridCue hides a column for every row, not only where something is true. …"; "hide concentration" and "hide accounts where …" read as before.
 
 ## 0.3.0 (2026-11-25)
 
