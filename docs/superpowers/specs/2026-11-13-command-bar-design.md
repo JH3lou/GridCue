@@ -173,7 +173,7 @@ createGridCue({ adapter, provider, countRows: tanstackRowCounter(table) });     
 createGridCue({ adapter, provider, countRows: (state) => api.count(state) });                        // a server-side grid
 ```
 
-- `countRows(state)` returns a whole number, a promise of one, or `undefined` for "can't count". GridCue calls it for the view the ready plan would produce, and for that view with no filters and no Count, which is the total. The total is kept per Revision.
+- `countRows(state)` returns a whole number, a promise of one, or `undefined` for "can't count". GridCue calls it for the view the ready plan would produce, and for that view with no filters and no Count, which is the total. Both are counted for each plan, together, and neither is kept: the Host's rows can change without a new Revision, so a kept total could be stale.
 - **It never holds up the Preview.** The Preview shows first; the rows are counted after the next paint. A number that arrives for a plan no longer shown is dropped.
 - **A number that can't be trusted shows nothing.** `undefined`, a throw, a rejected promise, a negative or fractional number, or more rows shown than the total: no Rows Shown line. A `countRows` that throws is not an error the User sees. It runs after the request is read and before Apply, so neither stage in order plan D5 is its own, and the Preview it follows is still good.
 - **`state.rowCount`** is `{ shown, total }`, `"counting"`, or `null`. It is set only while a ready plan is shown. A pending save or grid (routing 4.2) is not a plan, so it has no Rows Shown.
@@ -417,7 +417,7 @@ A **wrong view** here means: the view after Apply is not the one the case's labe
 
 - Unit tests for `edit`: each row of the table in 5.1, both tie rules in both directions, the last-line rule, each value kind, and a stale Revision.
 - Unit tests for the value reader: every case in the dev set.
-- Controller tests for the Rows Shown: a number, a promise, `undefined`, a throw, a rejection, a late answer for a replaced plan, the total cached per Revision, and that nothing reaches a provider or an audit event.
+- Controller tests for the Rows Shown: a number, a promise, `undefined`, a throw, a rejection, a late answer for a replaced plan, a new total when the Host's rows change with no new Revision, and that nothing reaches a provider or an audit event.
 - Unit tests for `tanstackRowCounter`: each condition that returns nothing, against a real TanStack v9 table.
 - Unit tests for spans: borrowed verbs, collapsed spaces, dictated "comma", smart quotes, letter case, kept parts, mid-line splits. The payload test over every labelled Utterance.
 - Controller tests for typed answers and new wordings: each row of the table in 5.3, the carry-over rule, an empty wording, and a provider failure.
