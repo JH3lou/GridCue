@@ -689,6 +689,10 @@ const reviewFixesTotalsHeldOut = await run(
   new URL("./cases-review-fixes-totals-heldout.jsonl", import.meta.url),
   "cases-review-fixes-totals-heldout.jsonl",
 );
+// "At or above", "at or below", "greater than or equal to" and "less than or equal to" beside another filter (order
+// plan, section 12 D, PR 21), labelled before the fix (2026-12-01). On main: 8 exact, 36 asked, 21 of them where the
+// owner's ruling reads a ready plan. After the fix: 29 exact, 15 asked as labelled, no wrong view.
+const atOrAbove = await run(new URL("./cases-at-or-above.jsonl", import.meta.url), "cases-at-or-above.jsonl");
 // "Hide <a column> where <a condition>", labelled before the fix that makes it ask (order plan, 12 D), with the forms
 // that must keep their reading: a column hidden on its own or as a part of its own, the rows left out ("hide accounts
 // where …"), and "show only advisor where …". Before the fix: 14 exact, 4 asked as labelled, 32 wrong views, of 50.
@@ -780,6 +784,7 @@ const all = [
   reviewFixesHeldOut,
   reviewFixesHeldOut2,
   reviewFixesTotalsHeldOut,
+  atOrAbove,
   hideColumnWhere,
   queryWithout,
   queryWithoutHeldOut,
@@ -796,6 +801,7 @@ const mockMustMatch = [
   notRequestsHeldOut,
   providerPicksHeldOut,
   viewWords,
+  atOrAbove,
   hideColumnWhere,
 ];
 // The TanStack run, after every Rows Adapter set, so the TanStack count path is in the gate (operation set spec,

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- "At or above", "at or below", "greater than or equal to" and "less than or equal to" before an amount no longer ask "not either one" beside another filter: "Northgate and gain at or above $50k" filters both. A real "or" between two filters still asks.
 - "Hide concentration where market value is over $1m" asks instead of hiding the column and showing only those rows, which was the opposite of what a User who meant the rows asked for. A column's name between "hide" and "where" asks "GridCue hides a column for every row, not only where something is true. …"; "hide concentration" and "hide accounts where …" read as before.
 
 ## 0.3.0 (2026-11-25)
