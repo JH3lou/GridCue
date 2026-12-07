@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A part with a count ("top 10", "largest 5") is a sort with every provider. With Jev, "show the top 10 accounts" and "group by household, then top 3 by aum" could ask "I'm not sure what to change for …" with no choices, or "Did you want to sort the rows?", where the Mock Provider sorts. They now sort, and keep or note the count as before.
+
 ## 0.3.0 (2026-11-25)
 
 **AG Grid Community adapter** (ADR 0033)

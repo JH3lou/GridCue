@@ -1921,6 +1921,14 @@ export const compile = (c: CompileInput): ViewPlan => {
         accepted.push(codeReadPick);
         evidence.push({ key: `${key}.codeRead`, selectedId: "filter", confidence: 1, source: "deterministic" });
       }
+      // A count ("top 10", "largest 5") ranks the rows, so a part with one is a sort when the provider accepted no other
+      // change for it: "show the top 10 accounts", "top 3 by aum" (ADR 0018). Jev can leave such a part with no family
+      // it is sure of, where it would otherwise ask "I'm not sure what to change" or "Did you want to sort the rows?".
+      if (clause.limit !== undefined && !accepted.some((f) => isView(f.id))) {
+        for (const f of [...middling]) if (isView(f.id)) middling.splice(middling.indexOf(f), 1);
+        accepted.push({ id: "sort", confidence: 1 });
+        evidence.push({ key: `${key}.count`, selectedId: "sort", confidence: 1, source: "deterministic" });
+      }
       const settled = settleFamilies(accepted, middling, viable, { separable, kind: res.kind });
       const families = settled.kept;
       if (settled.byKind && res.kind)
