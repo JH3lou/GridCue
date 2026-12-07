@@ -89,7 +89,7 @@ import {
 import { REVERSAL_WORDING, unknownTerm } from "./terms";
 import { escapeRegExp } from "./text-match";
 import { unusedReadings } from "./unused";
-import { totalKindIssue } from "./validate";
+import { DEFAULT_TOTAL_FUNCTIONS, totalKindIssue } from "./validate";
 import {
   nameQuestion,
   namesEveryRow,
@@ -173,6 +173,15 @@ export interface CompileInput {
    * here.
    */
   operations?: readonly string[];
+  /**
+   * The total functions the grid applies (its adapter's `aggregationFunctions`). Left out, a sum and an average, as
+   * validation reads it. On a grid that lists `aggregation.set`, a totals code read with a function not here asks "This
+   * grid can't show the average of Concentration." with no choices, and nothing applies. The question for a total that
+   * doesn't fit its column's kind offers its average only where an average is here; otherwise it asks "Concentration
+   * can't be totalled." with no choices. A ranked-group question offers to rank by a total only where the function that
+   * fits the column is here.
+   */
+  aggregationFunctions?: readonly AggregationSpec["function"][];
   newId: (prefix: string) => string;
 }
 
@@ -748,6 +757,17 @@ export const compile = (c: CompileInput): ViewPlan => {
   // Parts whose totals don't fit their column's kind (ADR 0030), with the question each asks, or the User's "No".
   const totalsKindAsks = new Map<number, Clarification>();
   const lists = (op: string) => (c.operations ?? MVP_OPERATIONS).includes(op);
+  /** Whether the grid applies a total function (its adapter's `aggregationFunctions`, ADR 0029). */
+  const applies = (fn: AggregationSpec["function"]) => (c.aggregationFunctions ?? DEFAULT_TOTAL_FUNCTIONS).includes(fn);
+  /** The first total a reading asks for with a function the grid doesn't apply. */
+  const unapplied = (r: ViewWordsReading) =>
+    r.operations.flatMap((op) => (op.type === "aggregation.set" ? op.aggregations : [])).find((a) => !applies(a.function));
+  /** The question for such a total: nothing applies, and there is no choice to offer. */
+  const cantShow = (clauseIndex: number, total: AggregationSpec): Clarification => ({
+    id: `c${clauseIndex}.total.kind`,
+    prompt: `This grid can't show the ${total.function === "avg" ? "average" : "total"} of ${column(total.columnId)?.label ?? total.columnId}.`,
+    required: true,
+  });
   // An MVP operation other than grouping that the grid doesn't list, such as one a Query Adapter's `without` takes out
   // (order plan, section 11). The provider is offered it (`operationsAskedFor`), so every part is read and compiled as
   // on a grid that lists it, questions included. A part that settles on a family that needs it, or compiles to it, is
@@ -775,10 +795,14 @@ export const compile = (c: CompileInput): ViewPlan => {
       const kindKey = `c${clause.index}.total.kind`;
       const labelOf = (id: string) => column(id)?.label ?? id;
       // "Yes" averages every column the part totals that can't be totalled, so the question names each of them. One
-      // that no average fits is said on its own, with no choices.
-      const noFit = misfit.misfits.find((m) => !m.fits);
+      // that no average fits, or one on a grid that applies no average, is said on its own, with no choices. So is a
+      // total of another column in the part that the grid doesn't apply: "Yes" would end there.
+      const noFit = misfit.misfits.find((m) => !m.fits || !applies(m.fits));
+      const blocked = noFit ? undefined : unapplied(misfit.reading);
       const labels = [...new Set(misfit.misfits.map((m) => m.columnId))].map(labelOf);
-      if (!noFit && answers[kindKey] === "avg") {
+      if (blocked) {
+        totalsKindAsks.set(clause.index, cantShow(clause.index, blocked));
+      } else if (!noFit && answers[kindKey] === "avg") {
         reading = misfit.reading;
         evidence.push({ key: kindKey, selectedId: "avg", confidence: 1, source: "user" });
         confidences.push(1);
@@ -813,7 +837,11 @@ export const compile = (c: CompileInput): ViewPlan => {
     const next = c.input.clauses.find((x) => x.index === clause.index + 1);
     const runsOn =
       reading?.operations.every((op) => lists(op.type)) === true ? pinListRunsOn(reading, next, allMentions, c.schema) : undefined;
-    if (reading && runsOn !== undefined) {
+    // A total with a function the grid doesn't apply ("average concentration" where it applies only a sum) asks, with no
+    // choices, on a grid that lists totals. On any other grid the request ends in "This grid can't show totals." (below).
+    const cantTotal = reading && own && runsOn === undefined && lists("aggregation.set") ? unapplied(reading) : undefined;
+    if (cantTotal) totalsKindAsks.set(clause.index, cantShow(clause.index, cantTotal));
+    else if (reading && runsOn !== undefined) {
       if (own) viewWordsAsks.set(clause.index, runsOn);
     } else if (reading && own) viewWordsOf.set(clause.index, reading);
     else if (!reading) {
@@ -1600,7 +1628,7 @@ export const compile = (c: CompileInput): ViewPlan => {
       // The third choice (spec 5.4; ADR 0030): rank the records by a total. Offered only on a grid that shows totals,
       // groups and sorts, for a request that says which way ("largest", "smallest"), by the one column the part names,
       // or else the one the provider picks with confidence, or else the column its ranking word is made from ("most
-      // concentrated"), or else the Host's main value column for a size word (`defaultMeasure`). That column must take a total and a sort. A sum where its kind takes one, else an average.
+      // concentrated"), or else the Host's main value column for a size word (`defaultMeasure`). That column must take a total and a sort. A sum where its kind takes one, else an average, and only where the grid applies it.
       // The records' own column must take a grouping.
       const rankFor = (entity: ColumnDescriptor) => {
         const direction = clause.direction;
@@ -1627,6 +1655,8 @@ export const compile = (c: CompileInput): ViewPlan => {
               : undefined;
         if (!fits(by)) return undefined;
         const fn: "sum" | "avg" = totalKindIssue(by, "sum") === undefined ? "sum" : "avg";
+        // On a grid that doesn't apply that function there is no such ranking, and no other function stands in for it.
+        if (!applies(fn)) return undefined;
         return { by, fn, direction };
       };
       for (const m of own.filter((x) => x.ambiguous)) {

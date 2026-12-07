@@ -689,6 +689,10 @@ const reviewFixesTotalsHeldOut = await run(
   new URL("./cases-review-fixes-totals-heldout.jsonl", import.meta.url),
   "cases-review-fixes-totals-heldout.jsonl",
 );
+// Totals on a grid whose adapter applies fewer total functions than a sum and an average (ADR 0029; order plan, section
+// 12 D, PR 37), labelled before the code (2026-12-01). Before it: 8 exact, 5 asked as labelled, 15 safe misses, no
+// wrong view, of 28. After it: 8 exact, 20 asked as labelled. A safe miss here fails, as in the main set.
+const totalFunctions = await run(new URL("./cases-total-functions.jsonl", import.meta.url), "cases-total-functions.jsonl");
 // "At or above", "at or below", "greater than or equal to" and "less than or equal to" beside another filter (order
 // plan, section 12 D, PR 21), labelled before the fix (2026-12-01). On main: 8 exact, 36 asked, 21 of them where the
 // owner's ruling reads a ready plan. After the fix: 29 exact, 15 asked as labelled, no wrong view.
@@ -784,6 +788,7 @@ const all = [
   reviewFixesHeldOut,
   reviewFixesHeldOut2,
   reviewFixesTotalsHeldOut,
+  totalFunctions,
   atOrAbove,
   hideColumnWhere,
   queryWithout,
@@ -801,6 +806,7 @@ const mockMustMatch = [
   notRequestsHeldOut,
   providerPicksHeldOut,
   viewWords,
+  totalFunctions,
   atOrAbove,
   hideColumnWhere,
 ];

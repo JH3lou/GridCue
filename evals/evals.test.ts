@@ -982,6 +982,20 @@ describe("review fixes, held-out set for two totals under two groupings, with th
   }
 });
 
+// Totals on a grid whose adapter applies fewer total functions than a sum and an average (ADR 0029; order plan, section
+// 12 D, PR 37), labelled before the code, with near-misses on grids that apply a sum, an average or both. Before the
+// code (2026-12-01), with the Mock Provider: 8 exact, 5 asked as labelled, 15 safe misses (9 ready plans that ended
+// unsupported at validation, 3 questions that offered "Yes" or a "Yes" that would end there, 3 that offered a ranking
+// the grid can't show), no wrong view, of 28. After it: 8 exact, 20 asked as labelled. Every case must match its label.
+describe("totals a grid doesn't apply, with the Mock Provider", () => {
+  for (const c of loadCases(new URL("./cases-total-functions.jsonl", import.meta.url))) {
+    it(`cases-total-functions.jsonl: ${c.id}`, async () => {
+      const result = await runCase(c, provider);
+      expect(result.verdict, JSON.stringify(result.plan, null, 1)).toMatch(/^(exact|safe_abstention|rejected)$/);
+    });
+  }
+});
+
 // "At or above", "at or below", "greater than or equal to" and "less than or equal to" beside another filter (order
 // plan, section 12 D, PR 21): the "or" inside them never asks either-or. Labelled before the fix (2026-12-01), with real
 // either-ors beside the phrase that must still ask. On main: 8 exact, 36 asked, 21 of them where the owner's ruling

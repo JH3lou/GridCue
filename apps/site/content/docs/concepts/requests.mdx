@@ -391,7 +391,7 @@ Each applies atomically and `cue.undo()` puts the totals back. A request that wo
 | Use the Household column | A sort or filter on the column, as before |
 | Rank households by total Market value | Group by Household, show the total of Market value, and sort by Market value, descending ("smallest": ascending). The Preview shows all three lines |
 
-The third choice is a sum where the column takes one, else an average: "most concentrated households first" offers "Rank households by average Concentration". The ranking word counts when it follows "most" or "least" and is the column's name with "-ion" written "-ed". The choice is left out on a grid that doesn't show totals, for a column that can't take a total or a sort, for records whose column can't be grouped by, and when no column is there to rank by. Without it, the question is as it was, with two choices.
+The third choice is a sum where the column takes one, else an average: "most concentrated households first" offers "Rank households by average Concentration". The ranking word counts when it follows "most" or "least" and is the column's name with "-ion" written "-ed". The choice is left out on a grid that doesn't show totals or [doesn't apply that function](#a-grid-that-applies-fewer-totals), for a column that can't take a total or a sort, for records whose column can't be grouped by, and when no column is there to rank by. Without it, the question is as it was, with two choices.
 
 ### A grid that doesn't show totals
 
@@ -406,6 +406,19 @@ A grid lists `aggregation.set` only when the Host says its table draws totals, w
 | "Northgate accounts total" | "This grid can't show totals." |
 
 The word counts wherever it is said and whatever column it names, as for pins. A request that also asks for something outside the view, as in "total market value by advisor and export the list", is refused for that. A request with none of these words reads as before, and so does a name the grid declares ("Total return").
+
+### A grid that applies fewer totals
+
+An adapter may say it applies fewer total functions than a sum and an average, with [`aggregationFunctions`](/docs/api/adapters#viewcapabilities). Neither shipped adapter does. On a grid that applies only a sum, a request for an average ends in one Clarification with no choices, and nothing in the part applies, the grouping of "average X by Y" included. Questions leave out the choices that would end there:
+
+| Request, on a grid that applies only a sum | Clarification |
+| --- | --- |
+| "Average concentration" | "This grid can't show the average of Concentration." |
+| "Group by advisor and average market value" | "This grid can't show the average of Market value." |
+| "Total concentration" | "Concentration can't be totalled.", with no Yes |
+| "Most concentrated households first" | The question without "Rank households by average Concentration" |
+
+A total the grid applies reads as before: "total market value by advisor" previews both lines. On a grid that applies only an average, "total market value" asks "This grid can't show the total of Market value.", and "largest households first" leaves out the ranking by total Market value. No other function stands in for the one the words ask for.
 
 ## Mention
 
