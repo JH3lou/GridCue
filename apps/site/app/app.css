@@ -124,6 +124,15 @@ html > body[data-scroll-locked] {
   --removed-body-scroll-bar-size: 0px !important;
 }
 
+/* The docs sidebar card slides out over 250ms (Fumadocs' duration-250); its collapsed-state buttons wait for
+   it before fading in, so the two never overlap, and still hide at once when the card comes back. */
+[data-sidebar-panel] {
+  transition-delay: 250ms;
+}
+[data-sidebar-panel].opacity-0 {
+  transition-delay: 0ms;
+}
+
 /* Every pressable element: scale(0.96) on press (better-ui), 160ms, off for reduced motion. */
 .press {
   transition-property: scale;

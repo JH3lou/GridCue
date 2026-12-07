@@ -330,20 +330,26 @@ export type Verdict = "exact" | "safe_abstention" | "rejected" | "mismatch" | "u
  * The cases of `cases-review-fixes-heldout-r2.jsonl` labelled to ask where the code is ready, each the owner's decision,
  * not a defect; the order plan's section 12 D records them. The set passes with these ready, and fails on any other
  * wrong view.
- * - "hide <a column> where <a condition>" hides the column and adds the filter, the reading the docs give for it.
  * - A count said after a grouping is ready, as the count's spec has it: a grouping does not change which rows a count
  *   keeps.
+ * Six more, "hide <a column> where <a condition>", were here until the owner's ruling (order plan, section 12 D): they
+ * ask now, as their labels say, and `cases-hide-column-where.jsonl` holds the forms around them.
  */
-export const REVIEW_R2_FOR_THE_OWNER: readonly string[] = [
-  "rf2-hide-column-where-01",
-  "rf2-hide-column-where-02",
-  "rf2-hide-column-where-03",
-  "rf2-hide-column-where-04",
-  "rf2-hide-column-where-06",
-  "rf2-hide-column-where-08",
-  "rf2-count-then-group-07",
-  "rf2-count-then-group-08",
-];
+export const REVIEW_R2_FOR_THE_OWNER: readonly string[] = ["rf2-count-then-group-07", "rf2-count-then-group-08"];
+
+/**
+ * The cases of `cases-hide-column-where.jsonl` that are older wrong views, which the fix for "hide <a column> where <a
+ * condition>" records and leaves as they are. Each is reported, not failed, and a listed case that stops being a wrong
+ * view fails, so the list never names more than it must.
+ * - "show only advisor where value is over $1m" filters Market value and drops the column change, as "just the advisor
+ *   where value is over $1m" does (order plan, 12 A).
+ */
+export const HIDE_COLUMN_WHERE_AS_BEFORE: readonly string[] = ["hcw-show-only-01"];
+
+/** Whether a case's wrong view is reported and not failed: the owner's decisions, or an older one a list records. */
+export const knownWrongView = (file: string, id: string): boolean =>
+  (file === "cases-review-fixes-heldout-r2.jsonl" && REVIEW_R2_FOR_THE_OWNER.includes(id)) ||
+  (file === "cases-hide-column-where.jsonl" && HIDE_COLUMN_WHERE_AS_BEFORE.includes(id));
 
 /**
  * The cases of `cases-query-without.jsonl` whose label the rule for a Query Adapter's `without` doesn't give (order
@@ -966,8 +972,9 @@ export const passesOnQueryAdapter = (file: string, result: QueryCaseResult): boo
  * Rows Adapter, for `passesOnQueryAdapter` to judge. A case labelled for a grid that draws pins, density or totals runs on
  * both without `renders`, as `onGridWithoutRenders` moves it, since a default Query Adapter draws none of them; it also
  * runs with them on the Rows Adapter, for the rule a grid without `renders` is held to. Returns only `leftOut` for a case
- * whose starting view a default Query Adapter can't hold. The owner's decisions in the review fixes' second held-out set
- * are judged by the plan the Rows Adapter makes for them, as their label is not the owner's reading.
+ * whose starting view a default Query Adapter can't hold. The owner's decisions in the review fixes' second held-out set,
+ * and the older wrong views a list records (`knownWrongView`), are judged by the plan the Rows Adapter makes for them, as
+ * their label is not that reading.
  */
 export const runOnQueryAdapter = async (
   c: EvalCase,
@@ -981,9 +988,8 @@ export const runOnQueryAdapter = async (
   const withRenders = moved ? await runCase(c, provider) : undefined;
   const rows = await runCase(run, provider);
   const query = await runCase(run, provider, createGridCue, { adapter: "query" });
-  const forTheOwner = file === "cases-review-fixes-heldout-r2.jsonl" && REVIEW_R2_FOR_THE_OWNER.includes(c.id);
   const reading =
-    forTheOwner && rows.status === "ready"
+    knownWrongView(file, c.id) && rows.status === "ready"
       ? stripIds(rows.plan?.operations ?? [])
       : ((moved?.exact ? moved.case.expect.operations : c.expect.operations) ?? []);
   const prompts = moved?.prompts ?? [];

@@ -48,11 +48,16 @@ function Content({ path, markdownUrl }: { path: string; markdownUrl: string }) {
   );
 }
 
+// The pinned sidebar takes the same floating card as Fumadocs' hover panel in the collapsed state
+// (fumadocs-ui layouts/docs/slots/sidebar.js), so pinning and collapsing never move or reshape it.
+const pinnedSidebarCard =
+  "data-[collapsed=false]:inset-y-2 data-[collapsed=false]:w-(--fd-sidebar-width) data-[collapsed=false]:rounded-xl data-[collapsed=false]:border data-[collapsed=false]:shadow-lg data-[collapsed=false]:translate-x-2 rtl:data-[collapsed=false]:-translate-x-2";
+
 export default function Page({ loaderData }: Route.ComponentProps) {
   const { pageTree, path, markdownUrl } = useFumadocsLoader(loaderData);
 
   return (
-    <DocsLayout {...baseOptions()} tree={pageTree}>
+    <DocsLayout {...baseOptions()} tree={pageTree} sidebar={{ className: pinnedSidebarCard }}>
       <Content path={path} markdownUrl={markdownUrl} />
     </DocsLayout>
   );

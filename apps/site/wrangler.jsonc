@@ -9,5 +9,10 @@
     "directory": "./build/client",
     "not_found_handling": "404-page",
     "html_handling": "drop-trailing-slash"
-  }
+  },
+  // Each pull request's branch gets a Preview at <branch>-gridcue-site.<subdomain>.workers.dev, which Cloudflare
+  // marks noindex. A Preview takes the assets above and never the gridcue.dev route. The block can stay empty
+  // because the Site has no bindings or vars.
+  "preview_urls": true,
+  "previews": {}
 }
