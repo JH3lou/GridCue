@@ -218,6 +218,7 @@ export const createGridCue = (options: GridCueOptions): GridCueController => {
 
   const present = (): ViewPlan => {
     if (!session) throw new Error("No active request.");
+    const { operations, aggregationFunctions } = adapter.getCapabilities();
     const plan = compile({
       input: session.input,
       resolution: session.resolution,
@@ -231,7 +232,8 @@ export const createGridCue = (options: GridCueOptions): GridCueController => {
       codeRead: session.codeRead,
       localValues: session.localValues,
       answers: session.answers,
-      operations: adapter.getCapabilities().operations,
+      operations,
+      ...(aggregationFunctions ? { aggregationFunctions } : {}),
       defaultState: adapter.getDefaultState(),
       ...(options.confidence ? { confidence: options.confidence } : {}),
       newId: (prefix) => `${prefix}_${++ids}`,

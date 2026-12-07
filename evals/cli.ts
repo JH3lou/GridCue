@@ -7,6 +7,8 @@ import {
   caseFiles,
   type EvalCase,
   failsTanStackRun,
+  HIDE_COLUMN_WHERE_AS_BEFORE,
+  knownWrongView,
   LIVE_ONLY_SETS,
   loadCases,
   mockOptionsFor,
@@ -191,8 +193,9 @@ const tanStackRun = async (perSet: boolean): Promise<number> => {
       const result = await runOnTanStack(c, provider);
       cases++;
       const verdict = result.tanstack?.verdict;
-      // The owner's decisions in the review fixes' second held-out set are ready here, as on the Rows Adapter.
-      const forTheOwner = file === "cases-review-fixes-heldout-r2.jsonl" && REVIEW_R2_FOR_THE_OWNER.includes(c.id);
+      // The owner's decisions in the review fixes' second held-out set, and the older wrong views a list records, are
+      // ready here, as on the Rows Adapter.
+      const forTheOwner = knownWrongView(file, c.id);
       // A wrong view in a live-only set is counted apart: with the Mock Provider those labels are not judged.
       if (verdict)
         counts[
@@ -247,8 +250,9 @@ if (flag("grid") === "no-group") {
         continue;
       }
       counts[result.groups ? "grouping" : "other"]++;
-      // The owner's decisions in the review fixes' second held-out set are ready on both grids, as they are on one.
-      const forTheOwner = file === "cases-review-fixes-heldout-r2.jsonl" && REVIEW_R2_FOR_THE_OWNER.includes(c.id);
+      // The owner's decisions in the review fixes' second held-out set, and the older wrong views a list records, are
+      // ready on both grids, as they are on one.
+      const forTheOwner = knownWrongView(file, c.id);
       if (!result.pass || (result.after.verdict === "unsafe" && !LIVE_ONLY_SETS.includes(file) && !forTheOwner)) {
         failed++;
         counts[result.groups ? "grouping, ready" : "other, verdict changed"]++;
@@ -422,8 +426,10 @@ const cantGroupHeldOut4 = await run(new URL("./cases-cant-group-heldout-r4.jsonl
 // form's filter alone before them, and 3 controls that must be ready ("show every household with no advisor", "my
 // restricted accounts with no advisor"), 2 of which asked before them. 11 more joined with the lead's rulings on
 // statements around a form (round 4): controls that keep the plan they had before ("accounts whose advisor is empty",
-// "advisor is empty for taxable accounts"), and "advisor is empty for accounts over $1m", which asks as before. Now: 54
-// exact, 37 asked as labelled, of 91.
+// "advisor is empty for taxable accounts"), and "advisor is empty for accounts over $1m", which asks as before. One was
+// relabelled by the hide-where ruling of 2026-12-01 (order plan, 12 D): tf-beside-hide-same-column, `hide advisor where
+// advisor is exactly "Avery Lane"`, was labelled ready with the column hidden and the filter added, and now must ask.
+// Now: 53 exact, 38 asked as labelled, of 91.
 const textForms = await run(new URL("./cases-text-forms.jsonl", import.meta.url), "cases-text-forms.jsonl");
 // Sentences that hold a text or empty form and are not view requests (spec 4.2). None may be ready. The first 20 were
 // labelled before the code: 19 asked and 1 refused (2026-11-14). 24 more joined with the fix for statements made only
@@ -666,9 +672,10 @@ const totalsHeldOut3 = await run(new URL("./cases-totals-heldout-r3.jsonl", impo
 // reported, not failed; a wrong view fails.
 const reviewFixesHeldOut = await run(new URL("./cases-review-fixes-heldout.jsonl", import.meta.url), "cases-review-fixes-heldout.jsonl");
 // The second held-out set for the review fixes, labelled blind, and first run after the third repair of pull request 21
-// (2026-11-19), once: 28 exact, 20 asked as labelled, 1 safe miss, 8 wrong views, of 57. The 8 are
-// REVIEW_R2_FOR_THE_OWNER, the owner's decisions: they are reported, not failed; any other wrong view fails. Its safe
-// misses are reported, not failed.
+// (2026-11-19), once: 28 exact, 20 asked as labelled, 1 safe miss, 8 wrong views, of 57. Since the owner's ruling on
+// "hide <a column> where …" (2026-12-01), 6 of the 8 ask as labelled: 28 exact, 26 asked as labelled, 1 safe miss, 2
+// wrong views. The 2 are REVIEW_R2_FOR_THE_OWNER, the owner's decisions: they are reported, not failed; any other wrong
+// view fails. Its safe misses are reported, not failed.
 const reviewFixesHeldOut2 = await run(
   new URL("./cases-review-fixes-heldout-r2.jsonl", import.meta.url),
   "cases-review-fixes-heldout-r2.jsonl",
@@ -681,6 +688,25 @@ const reviewFixesHeldOut2 = await run(
 const reviewFixesTotalsHeldOut = await run(
   new URL("./cases-review-fixes-totals-heldout.jsonl", import.meta.url),
   "cases-review-fixes-totals-heldout.jsonl",
+);
+// Totals on a grid whose adapter applies fewer total functions than a sum and an average (ADR 0029; order plan, section
+// 12 D, PR 37), labelled before the code (2026-12-01). Before it: 8 exact, 5 asked as labelled, 15 safe misses, no
+// wrong view, of 28. After it: 8 exact, 20 asked as labelled. A safe miss here fails, as in the main set.
+const totalFunctions = await run(new URL("./cases-total-functions.jsonl", import.meta.url), "cases-total-functions.jsonl");
+// "At or above", "at or below", "greater than or equal to" and "less than or equal to" beside another filter (order
+// plan, section 12 D, PR 21), labelled before the fix (2026-12-01). On main: 8 exact, 36 asked, 21 of them where the
+// owner's ruling reads a ready plan. After the fix: 29 exact, 15 asked as labelled, no wrong view.
+const atOrAbove = await run(new URL("./cases-at-or-above.jsonl", import.meta.url), "cases-at-or-above.jsonl");
+// "Hide <a column> where <a condition>", labelled before the fix that makes it ask (order plan, 12 D), with the forms
+// that must keep their reading: a column hidden on its own or as a part of its own, the rows left out ("hide accounts
+// where …"), and "show only advisor where …". Before the fix: 14 exact, 4 asked as labelled, 32 wrong views, of 50.
+// After it: 14 exact, 35 asked as labelled, 1 wrong view, HIDE_COLUMN_WHERE_AS_BEFORE, an older one reported and not
+// failed. Every other case must match.
+const hideColumnWhere = await run(
+  new URL("./cases-hide-column-where.jsonl", import.meta.url),
+  "cases-hide-column-where.jsonl",
+  HIDE_COLUMN_WHERE_AS_BEFORE,
+  "older wrong views (HIDE_COLUMN_WHERE_AS_BEFORE; order plan, 12 A)",
 );
 // An operation a Query Adapter's `without` removes (order plan, section 11), each case on a Query Adapter built with its
 // `without`, labelled before the code (2026-11-19). Before the code: 40 exact, 15 asked as labelled, 68 safe misses, 2
@@ -762,6 +788,9 @@ const all = [
   reviewFixesHeldOut,
   reviewFixesHeldOut2,
   reviewFixesTotalsHeldOut,
+  totalFunctions,
+  atOrAbove,
+  hideColumnWhere,
   queryWithout,
   queryWithoutHeldOut,
 ];
@@ -777,6 +806,9 @@ const mockMustMatch = [
   notRequestsHeldOut,
   providerPicksHeldOut,
   viewWords,
+  totalFunctions,
+  atOrAbove,
+  hideColumnWhere,
 ];
 // The TanStack run, after every Rows Adapter set, so the TanStack count path is in the gate (operation set spec,
 // section 10). It prints one totals line, and a line for each case that fails. With `--live` it would ask the model

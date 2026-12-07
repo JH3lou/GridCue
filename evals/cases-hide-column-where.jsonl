@@ -1,0 +1,50 @@
+{"id":"hcw-number-01","utterance":"hide concentration where market value is over $1m","expect":{"mustNotBeReady":true}}
+{"id":"hcw-number-02","utterance":"hide advisor where gain is below $0","expect":{"mustNotBeReady":true}}
+{"id":"hcw-number-03","utterance":"hide largest position where gain is below $0","expect":{"mustNotBeReady":true}}
+{"id":"hcw-number-04","utterance":"hide restricted holdings where market value is over $1m","expect":{"mustNotBeReady":true}}
+{"id":"hcw-number-05","utterance":"Hide Concentration where Market Value is over $1M","expect":{"mustNotBeReady":true}}
+{"id":"hcw-number-06","utterance":"hide concentration where it is over 30%","expect":{"mustNotBeReady":true}}
+{"id":"hcw-number-07","utterance":"hide rate where amount is under $100","schema":"ledger","expect":{"mustNotBeReady":true}}
+{"id":"hcw-number-08","utterance":"hide counterparty where amount is over $1,000.","schema":"ledger","expect":{"mustNotBeReady":true}}
+{"id":"hcw-enum-01","utterance":"hide advisor where custodian is Northgate","expect":{"mustNotBeReady":true}}
+{"id":"hcw-enum-02","utterance":"hide concentration where registration type is trust","expect":{"mustNotBeReady":true}}
+{"id":"hcw-enum-03","utterance":"hide the advisor column where custodian is Northgate","expect":{"mustNotBeReady":true}}
+{"id":"hcw-enum-04","utterance":"hide concentration where custodian is not Northgate","expect":{"mustNotBeReady":true}}
+{"id":"hcw-enum-05","utterance":"hide concentration where taxable","expect":{"mustNotBeReady":true}}
+{"id":"hcw-enum-06","utterance":"hide concentration where restricted","expect":{"mustNotBeReady":true}}
+{"id":"hcw-enum-07","utterance":"hide counterparty where category is travel","schema":"ledger","expect":{"mustNotBeReady":true}}
+{"id":"hcw-enum-08","utterance":"Hide the rate column where category is travel.","schema":"ledger","expect":{"mustNotBeReady":true}}
+{"id":"hcw-enum-09","utterance":"hide counterparty where travel","schema":"ledger","expect":{"mustNotBeReady":true}}
+{"id":"hcw-enum-10","utterance":"hide amount where cleared is no","schema":"ledger","expect":{"mustNotBeReady":true}}
+{"id":"hcw-text-01","utterance":"hide advisor where household contains \"Alder\"","expect":{"mustNotBeReady":true}}
+{"id":"hcw-text-02","utterance":"hide custodian where advisor is \"Lane\"","expect":{"mustNotBeReady":true}}
+{"id":"hcw-text-03","utterance":"hide household where advisor is empty","expect":{"mustNotBeReady":true}}
+{"id":"hcw-text-04","utterance":"hide the advisor column where advisor is empty","expect":{"mustNotBeReady":true}}
+{"id":"hcw-text-05","utterance":"hide custodian where advisor is Avery Lane","values":true,"expect":{"mustNotBeReady":true}}
+{"id":"hcw-text-06","utterance":"hide owner where counterparty starts with \"Cedar\"","schema":"ledger","expect":{"mustNotBeReady":true}}
+{"id":"hcw-text-07","utterance":"hide owner where counterparty is empty","schema":"ledger","expect":{"mustNotBeReady":true}}
+{"id":"hcw-shape-01","utterance":"hide concentration, where market value is over $1m","expect":{"mustNotBeReady":true}}
+{"id":"hcw-shape-02","utterance":"hide concentration. where market value is over $1m","expect":{"mustNotBeReady":true}}
+{"id":"hcw-shape-03","utterance":"hide advisor and custodian where market value is over $1m","expect":{"mustNotBeReady":true}}
+{"id":"hcw-shape-04","utterance":"hide concentration where market value is over $1m and sort by gain","expect":{"mustNotBeReady":true}}
+{"id":"hcw-shape-05","utterance":"sort by gain and hide concentration where market value is over $1m","expect":{"mustNotBeReady":true}}
+{"id":"hcw-shape-06","utterance":"hide gain where gain is below $0","expect":{"mustNotBeReady":true}}
+{"id":"hcw-column-01","utterance":"hide the concentration column","expect":{"status":"ready","operations":[{"type":"columns.hide","columnIds":["concentration"]}]}}
+{"id":"hcw-column-02","utterance":"hide concentration","expect":{"status":"ready","operations":[{"type":"columns.hide","columnIds":["concentration"]}]}}
+{"id":"hcw-column-03","utterance":"hide rate","schema":"ledger","expect":{"status":"ready","operations":[{"type":"columns.hide","columnIds":["rate"]}]}}
+{"id":"hcw-column-04","utterance":"hide concentration, then show accounts where market value is over $1m","expect":{"status":"ready","operations":[{"type":"columns.hide","columnIds":["concentration"]},{"type":"filter.add","combineWith":"and","predicate":{"columnId":"market_value","operator":"gt","value":1000000}}]}}
+{"id":"hcw-column-05","utterance":"hide concentration and show accounts where market value is over $1m","expect":{"status":"ready","operations":[{"type":"columns.hide","columnIds":["concentration"]},{"type":"filter.add","combineWith":"and","predicate":{"columnId":"market_value","operator":"gt","value":1000000}}]}}
+{"id":"hcw-column-06","utterance":"show accounts where advisor is exactly \"Avery Lane\" and hide advisor","expect":{"status":"ready","operations":[{"type":"filter.add","combineWith":"and","predicate":{"columnId":"advisor_name","operator":"eq","value":"avery lane"}},{"type":"columns.hide","columnIds":["advisor_name"]}]}}
+{"id":"hcw-column-07","utterance":"hide advisor, then show accounts where advisor is exactly \"Avery Lane\"","expect":{"status":"ready","operations":[{"type":"columns.hide","columnIds":["advisor_name"]},{"type":"filter.add","combineWith":"and","predicate":{"columnId":"advisor_name","operator":"eq","value":"avery lane"}}]}}
+{"id":"hcw-column-08","utterance":"show entries where amount is over $500, hide units","schema":"ledger","expect":{"status":"ready","operations":[{"type":"filter.add","combineWith":"and","predicate":{"columnId":"amount","operator":"gt","value":500}},{"type":"columns.hide","columnIds":["units"]}]}}
+{"id":"hcw-rows-01","utterance":"hide rows where market value is over $1m","expect":{"status":"ready","operations":[{"type":"filter.add","combineWith":"and","predicate":{"columnId":"market_value","operator":"lte","value":1000000}}]}}
+{"id":"hcw-rows-02","utterance":"hide accounts where market value is over $1m","expect":{"status":"ready","operations":[{"type":"filter.add","combineWith":"and","predicate":{"columnId":"market_value","operator":"lte","value":1000000}}]}}
+{"id":"hcw-rows-03","utterance":"hide the rows where market value is over $1m","expect":{"status":"ready","operations":[{"type":"filter.add","combineWith":"and","predicate":{"columnId":"market_value","operator":"lte","value":1000000}}]}}
+{"id":"hcw-rows-04","utterance":"hide all accounts where market value is over $1m","expect":{"status":"ready","operations":[{"type":"filter.add","combineWith":"and","predicate":{"columnId":"market_value","operator":"lte","value":1000000}}]}}
+{"id":"hcw-rows-05","utterance":"hide entries where amount is under $100","schema":"ledger","expect":{"status":"ready","operations":[{"type":"filter.add","combineWith":"and","predicate":{"columnId":"amount","operator":"gte","value":100}}]}}
+{"id":"hcw-rows-06","utterance":"hide rows where amount is under $100","schema":"ledger","expect":{"status":"ready","operations":[{"type":"filter.add","combineWith":"and","predicate":{"columnId":"amount","operator":"gte","value":100}}]}}
+{"id":"hcw-rows-07","utterance":"hide accounts where custodian is Northgate","expect":{"mustNotBeReady":true}}
+{"id":"hcw-rows-08","utterance":"hide entries where category is travel","schema":"ledger","expect":{"mustNotBeReady":true}}
+{"id":"hcw-rows-09","utterance":"hide closed accounts","expect":{"mustNotBeReady":true}}
+{"id":"hcw-show-only-01","utterance":"show only advisor where value is over $1m","expect":{"mustNotBeReady":true}}
+{"id":"hcw-show-only-02","utterance":"show only the advisor column where value is over $1m","expect":{"mustNotBeReady":true}}
