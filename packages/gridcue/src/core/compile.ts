@@ -2302,7 +2302,7 @@ export const compile = (c: CompileInput): ViewPlan => {
           const wordsBeforeRows = !!beforeWhere && !/^(?:(?:the|all|any|those|these)\s+)*\S+$/.test(beforeWhere);
           // A next part that begins with "where" ("hide northgate accounts where gain is below $0") says which of the rows
           // left out to leave out: read as a second filter, it would keep the wrong rows.
-          const whereNext = /^\s*where\b/.test(c.input.clauses.find((n) => n.index === clause.index + 1)?.text ?? "");
+          const whereNext = whereFollows(c.input.clauses, clause);
           // A code-read filter is never read where rows are left out (spec 4.1): "hide accounts with no advisor" asks.
           if (
             excluding &&
@@ -2695,8 +2695,20 @@ export const compile = (c: CompileInput): ViewPlan => {
             if (base.length > 0) note(`${key}.adds`, "group", res.adds ?? 0, "provider");
             if (current?.type === "group.set") current.columnIds.push(...ids.filter((id) => !current.columnIds.includes(id)));
             else operations.push({ type: "group.set", columnIds: [...base, ...ids.filter((id) => !base.includes(id))] });
-          } else if (family === "columns.hide") operations.push({ type: "columns.hide", columnIds: ids });
-          else if (family === "columns.show") operations.push({ type: "columns.show", columnIds: ids });
+          } else if (family === "columns.hide") {
+            // "Hide concentration where market value is over $1m": a column is hidden for every row, so the "where" part
+            // after it may say which rows to leave out, or which to keep with the column hidden. Either reading would
+            // show a view the User may not have asked for, so the part asks, as "hide <rows> where …" can.
+            if (whereFollows(c.input.clauses, clause)) {
+              clarifications.push({
+                id: `${key}.hideWhere`,
+                prompt: hideWherePrompt(listed(ids.map((id) => column(id)?.label ?? id))),
+                required: true,
+              });
+              continue;
+            }
+            operations.push({ type: "columns.hide", columnIds: ids });
+          } else if (family === "columns.show") operations.push({ type: "columns.show", columnIds: ids });
           else if (family === "columns.only") {
             const hideable = (id: string) => column(id)?.capabilities.includes("hide") ?? false;
             const others = c.state.visibleColumnIds.filter((id) => !ids.includes(id) && hideable(id));
@@ -3132,6 +3144,13 @@ const beforeViewWords = (
 
 const EXCLUDE_PROMPT = "GridCue can only leave out rows that match one simple condition. Ask for the rows to keep instead.";
 const KEEP_FORM_PROMPT = "GridCue can't tell whether the view already has that filter. Clear the filters, then ask for it again.";
+/** The question for "hide <columns> where …", which may hide the columns or leave rows out. */
+const hideWherePrompt = (names: string) =>
+  `GridCue hides a column for every row, not only where something is true. Say “hide ${names}” on its own, or ask for the rows to keep.`;
+
+/** Whether the part after this one starts with "where": "hide concentration where market value is over $1m". */
+const whereFollows = (clauses: readonly { index: number; text: string }[], clause: { index: number }) =>
+  /^\s*where\b/.test(clauses.find((n) => n.index === clause.index + 1)?.text ?? "");
 
 /** A code-read filter, as `readCodeFilters` gives it, and not a span alone. */
 const isCodeReadFilter = (r: CodeReadSpan | CodeReadFilter): r is CodeReadFilter => "predicate" in r;
