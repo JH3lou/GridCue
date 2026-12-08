@@ -119,6 +119,8 @@ const WORD_QUESTIONS: ReadonlyArray<[RegExp, string]> = [
   [/stops after “/, "cut-off: quoted texts joined by “or”"],
   [/^I'm not sure what the amount after/, "amount-after: a count GridCue reads as an amount for the part before"],
   [/can't tell which of these to clear/, "which-clear: a clear GridCue can't tell apart"],
+  [/^GridCue can't tell whether “no” there clears something/, "no-clear: “no sorting” or “no filters”, which GridCue asks about"],
+  [/^GridCue can't tell what “not” leaves out of that change/, "not-columns: “not” beside a change of columns"],
   [/^First [\d,]+ by which column\?/, "count-without-sort: a count on a view with no sort (ADR 0027)"],
   [
     /^Keep only the first (?:[\d,]+ rows|row) of the new view/,
@@ -281,6 +283,7 @@ const TESTS: ReadonlyArray<{ cause: Cause; test: (f: Facts) => string | undefine
       if (words === undefined) return undefined;
       const asked = opsOfAskedPart(f) ?? [];
       if (/^(?:to|empty|blank|missing)$/.test(words)) return `unread-words: unplaced: “${words}” beside a form GridCue reads`;
+      if (/^columns?$/.test(words)) return `unread-words: column-word: “${words}” after names in a form GridCue doesn't read`;
       if (asked.some((op) => op.type === "limit.set") || /\b(?:rows?|first \d+)\b/.test(words))
         return "unread-words: count: a count GridCue doesn't read there, or a later change undoes (ADR 0027)";
       if (filtersOf(asked).some((p) => p.operator === "isEmpty" || p.operator === "isNotEmpty"))
