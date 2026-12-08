@@ -66,13 +66,21 @@ describe("schemaFor", () => {
 describe("capability sets", () => {
   const schema = schemaFor(1, "hr", "snake").schema;
 
-  it("practice: the Rows Adapter's default, and a Query Adapter without grouping and with one sort", () => {
-    expect(PRACTICE_SETS.map((s) => s.id)).toEqual(["rows-default", "query-no-group"]);
-    const [rows, query] = PRACTICE_SETS.map((s) => s.build(schema).getCapabilities());
+  it("practice: the Rows Adapter's default, a Query Adapter without grouping and with one sort, and the Rows Adapter drawing pins, density and totals", () => {
+    expect(PRACTICE_SETS.map((s) => s.id)).toEqual(["rows-default", "query-no-group", "rows-renders"]);
+    const [rows, query, renders] = PRACTICE_SETS.map((s) => s.build(schema).getCapabilities());
     expect(rows?.operations).toContain("group.set");
+    for (const op of ["columns.pin", "density.set", "aggregation.set"]) {
+      expect(rows?.operations).not.toContain(op);
+      expect(renders?.operations).toContain(op);
+    }
     expect(query?.operations).not.toContain("group.set");
     expect(query?.operations).toContain("sort.set");
     expect(query?.maxSorts).toBe(1);
+  });
+
+  it("puts every practice set, and the held-out-only one, in the sets the held-out split uses", () => {
+    expect(CAPABILITY_SETS.map((s) => s.id)).toEqual([...PRACTICE_SETS.map((s) => s.id), HELD_OUT_ONLY_SET.id]);
   });
 
   it("held out only: a Query Adapter with grouping and two sorts", () => {

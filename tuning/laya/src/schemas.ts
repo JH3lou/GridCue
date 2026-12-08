@@ -146,6 +146,13 @@ export const QUERY_NO_GROUP_SET: CapabilitySet = {
   build: (schema) => createQueryAdapter({ schema, without: ["group.set"], maxSorts: 1 }),
 };
 
+/** The Rows Adapter on a table that draws pins, density and totals, so the grid lists their operations too. */
+export const ROWS_RENDERS_SET: CapabilitySet = {
+  id: "rows-renders",
+  heldOutOnly: false,
+  build: (schema) => createRowsAdapter({ schema, renders: ["pinning", "density", "totals"] }),
+};
+
 /** A Query Adapter that groups and sorts by two columns: a combination never used in practice. */
 export const HELD_OUT_ONLY_SET: CapabilitySet = {
   id: "query-group-2-sorts",
@@ -154,7 +161,7 @@ export const HELD_OUT_ONLY_SET: CapabilitySet = {
 };
 
 /** The sets practice, dev and reserved splits use. */
-export const PRACTICE_SETS: readonly CapabilitySet[] = [ROWS_DEFAULT_SET, QUERY_NO_GROUP_SET];
+export const PRACTICE_SETS: readonly CapabilitySet[] = [ROWS_DEFAULT_SET, QUERY_NO_GROUP_SET, ROWS_RENDERS_SET];
 
 /** Every set. The held-out split uses these (spec 5.2: both practice sets, plus the one never used in practice). */
 export const CAPABILITY_SETS: readonly CapabilitySet[] = [...PRACTICE_SETS, HELD_OUT_ONLY_SET];
