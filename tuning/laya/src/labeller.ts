@@ -96,6 +96,16 @@ export const NULL_REASONS = [
   "noun-ambiguous",
   /** No answer to the question lets the compiler build the gold (for example a sort that both adds and replaces). */
   "unreachable",
+  /**
+   * "Show only a and b": the words ask to keep only those columns, which shows some and hides the rest, so "does it ask
+   * to show columns?" and "does it ask to hide columns?" have no true answer apart from that family's.
+   */
+  "only-overlap",
+  /**
+   * No option is true: a part that asks for a pin, a total, a density or a count is none of the kinds of change the
+   * question offers, and "no change to the view" is false. Waits on the owner's decision about such questions.
+   */
+  "no-option",
 ] as const;
 export type NullReason = (typeof NULL_REASONS)[number];
 
@@ -382,6 +392,20 @@ export const familiesOf = (ops: readonly ViewOperation[]): Set<string> => {
   return out;
 };
 
+/**
+ * The operations a part's words ask for. A pin or total of a hidden column carries the show GridCue adds before it,
+ * but the words ("pin X") don't ask to show anything, and Jev's state says nothing of which columns are hidden: the
+ * same words on a visible column carry no show. Such an implicit show is left out.
+ */
+export const askedOps = (ops: readonly ViewOperation[]): ViewOperation[] => {
+  const kept = new Set(
+    ops.flatMap((op) =>
+      op.type === "columns.pin" ? op.columnIds : op.type === "aggregation.set" ? op.aggregations.map((a) => a.columnId) : [],
+    ),
+  );
+  return ops.filter((op) => !(op.type === "columns.show" && op.columnIds.length > 0 && op.columnIds.every((id) => kept.has(id))));
+};
+
 /** The columns an operation sorts, groups, shows or hides, by role family. */
 const roleColumns = (op: ViewOperation, family: string): string[] => {
   if (family === "sort" && op.type === "sort.set") return op.sorts.map((s) => s.columnId);
@@ -437,7 +461,8 @@ const labelOne = (ctx: Context, q: QuestionId, text: string, options: string[]):
     return c;
   };
   const named = new Set(cg.spans.flatMap((s) => s.columns.map((m) => m.columnId)));
-  const kinds = familiesOf(cg.ops);
+  const asked = askedOps(cg.ops);
+  const kinds = familiesOf(asked);
   const refusalFamily = cg.refusal && cg.refusal !== "not-request" ? `unsupported.${cg.refusal}` : undefined;
 
   switch (q.type) {
@@ -446,6 +471,7 @@ const labelOne = (ctx: Context, q: QuestionId, text: string, options: string[]):
       if (family === undefined) throw new Error(`A family question names family ${String(q.a)}, which the candidates don't have.`);
       // Unsupported gold: its own family is yes and every other is no. A non-request: every family is no.
       if (cg.refusal) return yes(family === refusalFamily);
+      if (kinds.has("columns.only") && (family === "columns.show" || family === "columns.hide")) return none("only-overlap");
       return yes(kinds.has(family));
     }
     case "col":
@@ -482,15 +508,16 @@ const labelOne = (ctx: Context, q: QuestionId, text: string, options: string[]):
         throw new Error(`Role question ${String(q.b)} doesn't read "${role?.words ?? "?"}". jev.ts may have reordered its roles.`);
       }
       // Asked to sort, group, show or hide this column: its own words in the part, and gold that does it.
-      return yes(named.has(c.id) && cg.ops.some((op) => roleColumns(op, role.family).includes(c.id)));
+      return yes(named.has(c.id) && asked.some((op) => roleColumns(op, role.family).includes(c.id)));
     }
     case "kind": {
       if (refusalFamily) return pick(refusalFamily, options);
       if (cg.refusal === "not-request") return pick("none", options);
       if (kinds.size > 1) return none("several-kinds");
-      // A count, pin, density, total or column order is none of the families: code reads those words itself.
+      // A count, pin, density or total is none of the families, and "no change to the view" is false: no option is true.
       const [only] = kinds;
-      return pick(only ?? "none", options);
+      if (only === undefined) return asked.length > 0 ? none("no-option") : pick("none", options);
+      return pick(only, options);
     }
     case "adds": {
       const levelled = cg.ops.filter((op) => levelsOf(op) !== undefined);

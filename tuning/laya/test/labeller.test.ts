@@ -1,3 +1,4 @@
+import type { ViewOperation } from "gridcue";
 import { describe, expect, it } from "vitest";
 import {
   cleanedOffsets,
@@ -240,6 +241,65 @@ describe("labels", () => {
     expect(others.length).toBeGreaterThan(5);
     expect(others.every((q) => q.label === false)).toBe(true);
     expect(l.c0_kind).toBe("unsupported.export");
+  });
+
+  it("labels a pin from its words: no show, whether or not the column is hidden, and no true kind", async () => {
+    const u = "pin weight";
+    const renders = { capabilitySet: "rows-renders" } as const;
+    const words = (show: boolean) =>
+      rendered(
+        u,
+        show
+          ? [span(u, 0, "weight", { columns: [["weight", "weight_kg"]] }), span(u, 1, "pin")]
+          : [span(u, 0, u, { columns: [["weight", "weight_kg"]] })],
+      );
+    const pin: ViewOperation = { type: "columns.pin", columnIds: ["weight_kg"], position: "start" };
+    const visible = await labelCase({ ...operationsGold([pin]), ...renders }, words(false), DRAWN);
+    const hiddenStart = {
+      ...operationsGold([]).start,
+      visibleColumnIds: operationsGold([]).start.visibleColumnIds.filter((id) => id !== "weight_kg"),
+    };
+    const hidden = await labelCase(
+      { ...operationsGold([{ type: "columns.show", columnIds: ["weight_kg"] }, pin], hiddenStart), ...renders },
+      words(true),
+      DRAWN,
+    );
+    for (const c of [visible, hidden]) {
+      const l = labels(c);
+      expect(l[fam(c, 0, "columns.show")]).toBe(false);
+      expect(l[`c0_role${col(c, "Weight")}_2`]).toBe(false);
+      expect(c.questions.find((q) => q.id === "c0_kind")).toMatchObject({ label: null, reason: "no-option" });
+    }
+  });
+
+  it("leaves “does it show” and “does it hide” unlabelled for “show only”, and labels the columns it keeps", async () => {
+    const u = "show only the weight and pickup date columns";
+    const c = await labelCase(
+      operationsGold([
+        { type: "columns.show", columnIds: ["weight_kg", "pickup_date"] },
+        { type: "columns.hide", columnIds: ["shipment_number", "transport_mode", "hazardous"] },
+        { type: "columns.order", columnIds: ["weight_kg", "pickup_date"] },
+      ]),
+      rendered(u, [
+        span(u, 0, "the weight and pickup date columns", {
+          columns: [
+            ["weight", "weight_kg"],
+            ["pickup date", "pickup_date"],
+          ],
+        }),
+        span(u, 1, "only"),
+        span(u, 2, "show"),
+      ]),
+      DRAWN,
+    );
+    const l = labels(c);
+    expect(l[fam(c, 0, "columns.only")]).toBe(true);
+    for (const family of ["columns.show", "columns.hide"]) {
+      expect(c.questions.find((q) => q.id === fam(c, 0, family))).toMatchObject({ label: null, reason: "only-overlap" });
+    }
+    expect(l[`c0_role${col(c, "Weight")}_2`]).toBe(true);
+    expect(l[`c0_role${col(c, "Weight")}_3`]).toBe(false);
+    expect(l.c0_kind).toBe("columns.only");
   });
 
   it("labels a non-request: no family, and the column it names is named", async () => {
