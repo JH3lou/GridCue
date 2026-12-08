@@ -16,6 +16,7 @@ export default defineConfig(({ mode }) => {
         "packages/gridcue",
         "registry",
         "evals",
+        "tuning/laya",
         "apps/site",
         // The Next.js example's Data Query, run through the Query Check.
         { test: { name: "example-next", root: "examples/next", include: ["app/**/*.test.ts"] } },
