@@ -1,6 +1,6 @@
 # Teaching Laya GridCue by editing its weights: pilot design spec
 
-Status: draft for the owner's approval. Answers in `docs/planning/laya-tuning-grill.md`.
+Status: approved by the owner on 2026-12-08 ("Go"). Answers in `docs/planning/laya-tuning-grill.md`.
 
 **Date:** 2026-12-08
 **Scope:** grill rounds 1 to 3 in `docs/planning/laya-tuning-grill.md`.
@@ -204,7 +204,7 @@ A Python package in `tuning/laya/harness/` that runs Laya directly, without HTTP
 5. On acceptance it commits the edit to `~/laya-work/edits/` and keeps at most three full checkpoints.
 
 **Keeping the sealed data sealed.**
-- The editor's Claude Code session runs in `~/laya-work/editor/`. Its settings deny reads of `~/laya-work/sealed/` and of the repo's `evals/` and `fixtures/`.
+- The editor's Claude Code session runs in `~/laya-work/editor/`. Its settings deny reads of `~/laya-work/sealed/`, of the repo's `evals/` and `fixtures/`, and of grammar B, which renders the held-out phrasings.
 - After each session, an audit script checks the session transcript for any sealed path, sealed seed or reserved Utterance. A hit voids that session's accepted edits.
 - This is enforced by permission rules plus the audit, not by cryptography. The audit is what makes a breach visible.
 
