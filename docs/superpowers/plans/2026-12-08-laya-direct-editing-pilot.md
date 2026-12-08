@@ -1,6 +1,6 @@
 # Laya Direct-Editing Pilot Implementation Plan
 
-Status: draft for the owner's approval.
+Status: approved by the owner on 2026-12-08 ("Yes go").
 
 > **For agentic workers:** steps use checkbox (`- [ ]`) syntax. Each task names the model that runs it and the files it owns. Do not start a task whose "needs" are not done. A task marked **Run** calls Laya and starts only on the owner's "go".
 
@@ -30,7 +30,7 @@ Status: draft for the owner's approval.
 
 | PR | Branch | Title | Needs |
 | --- | --- | --- | --- |
-| 0 | `docs/laya-tuning-plan` | `docs(planning): the Laya tuning grill, pilot spec and plan` | The owner's approval of this plan |
+| 0 | `docs/laya-tuning-plan` | `docs(planning): the Laya tuning grill, pilot spec and plan` | The owner's approval of this plan (given 2026-12-08) |
 | 1 | `feat/laya-generator` | `feat(tuning): a generator and labeller for Laya's practice data` | PR 0 |
 | 2 | `feat/laya-client` | `feat(tuning): a JevClient for a local laya-serve` | PR 1 (stacked: it reuses the package) |
 | 3 | `feat/laya-harness` | `feat(tuning): a gradient-free editing harness with a sealed gate` | PR 1 |
@@ -60,7 +60,7 @@ PRs are opened only when the owner asks. Until then each branch is pushed, with 
 ### Task 0.1: Record (lead)
 - [x] Rounds 1 to 3 of the grill and the owner's answers, verbatim.
 - [x] The spec, marked approved.
-- [ ] This plan, marked approved once the owner approves it.
+- [x] This plan, approved by the owner on 2026-12-08.
 
 ## PR 1: Generator and labeller (`feat/laya-generator`)
 
