@@ -1,0 +1,75 @@
+import { col, type Family, group, val } from "./types";
+
+/** Staff records. All invented. */
+export const hr: Family = {
+  name: "hr",
+  heldOut: false,
+  rowNoun: "employee",
+  entities: ["manager", "team"],
+  pool: [
+    col("staff_number", "Employee number", "string", ["staff id", "badge number"], "The payroll number."),
+    col("full_name", "Full name", "string", ["worker", "staff member"], "The employee's name."),
+    col("manager_name", "Manager", "string", ["line lead", "supervisor"], "Who they report to.", { entity: "manager" }),
+    col("team_name", "Team", "string", ["squad", "work group"], "The team they sit in.", { entity: "team" }),
+    col("job_title", "Job title", "string", ["position", "role"], "Their title."),
+    col("seniority", "Seniority", "enum", ["grade", "career level"], "Their level.", {
+      enumValues: [val("Junior", "starter"), val("Mid", "intermediate"), val("Senior"), val("Staff"), val("Principal", "distinguished")],
+      valueGroups: [group("Early career", ["Junior", "Mid"], "newer hires"), group("Advanced", ["Staff", "Principal"], "top grades")],
+    }),
+    col("department", "Department", "enum", ["function", "division"], "The part of the business they work in.", {
+      enumValues: [
+        val("Engineering", "dev"),
+        val("Finance"),
+        val("People", "human resources"),
+        val("Sales"),
+        val("Operations", "ops"),
+        val("Legal"),
+      ],
+      valueGroups: [group("Back office", ["Finance", "People", "Legal"], "support functions")],
+    }),
+    col("employment_basis", "Employment basis", "enum", ["working basis", "hours pattern"], "How they are employed.", {
+      enumValues: [
+        val("Full-time", "permanent"),
+        val("Part-time", "reduced hours"),
+        val("Contract", "freelance"),
+        val("Intern", "placement"),
+      ],
+      valueGroups: [group("On payroll", ["Full-time", "Part-time"], "salaried")],
+    }),
+    col("work_location", "Work location", "enum", ["office", "base"], "Where they work from.", {
+      enumValues: [val("Headquarters", "head office"), val("Remote", "home"), val("Satellite office", "branch")],
+    }),
+    col("review_rating", "Review rating", "enum", ["appraisal", "review result"], "The latest performance rating.", {
+      enumValues: [
+        val("Exceeds", "outstanding"),
+        val("Meets", "on target"),
+        val("Needs work", "below target"),
+        val("Unrated", "not yet reviewed"),
+      ],
+    }),
+    col("base_salary", "Base salary", "currency", ["pay", "annual wage"], "Yearly pay before bonus."),
+    col("bonus_target", "Bonus target", "percent", ["variable pay share", "incentive pct"], "Target bonus as a fraction of salary."),
+    col("last_raise", "Last raise", "percent", ["pay increase", "uplift"], "The last pay increase, as a fraction."),
+    col("hire_date", "Hire date", "date", ["start date", "joined on"], "The day they joined."),
+    col("last_review_date", "Last review date", "date", ["appraisal date", "reviewed on"], "The day of the latest review."),
+    col("probation_end", "Probation end", "date", ["trial ends", "confirmation date"], "When probation finishes."),
+    col("last_sign_in", "Last system login", "datetime", ["latest sign-in", "badge swipe"], "The latest time they signed in."),
+    col("tenure_months", "Tenure", "number", ["time served", "months employed"], "Months since they joined."),
+    col("vacation_left", "Vacation days left", "number", ["leave remaining", "pto left"], "Days of paid leave still unused."),
+    col("sick_days", "Sick days taken", "number", ["illness leave", "absences"], "Sick days used this year."),
+    col("direct_reports", "Direct reports", "number", ["span of control", "people managed"], "How many people report to them."),
+    col("overtime_hours", "Overtime hours", "number", ["extra hours", "after-hours work"], "Overtime logged this month."),
+    col("training_score", "Training score", "number", ["course mark", "learning points"], "Points from required training."),
+    col("remote_eligible", "Remote eligible", "boolean", ["can work from home", "wfh ok"], "True when they may work remotely."),
+    col("on_leave", "On leave", "boolean", ["away", "absent now"], "True when they are on leave now."),
+    col("visa_sponsored", "Visa sponsored", "boolean", ["work permit support", "sponsorship"], "True when the firm sponsors their visa."),
+    col("is_manager", "Is manager", "boolean", ["people lead", "has reports"], "True when others report to them."),
+    col("skills", "Skills", "string", ["competencies", "know-how"], "A list of skills in free text."),
+    col("desk", "Desk", "string", ["seat", "workstation"], "Their assigned desk."),
+    col("work_email", "Work email", "string", ["inbox", "office mail"], "Their work email address."),
+    col("home_address", "Home address", "string", ["residence", "street address"], "Where they live.", { restricted: true }),
+    col("birth_date", "Date of birth", "date", ["birthday", "dob"], "Their date of birth.", { restricted: true }),
+    col("national_id", "National ID", "string", ["identity number", "social number"], "Their government ID number.", { restricted: true }),
+    col("medical_notes", "Medical notes", "string", ["health file", "occupational health"], "Health notes.", { restricted: true }),
+  ],
+};

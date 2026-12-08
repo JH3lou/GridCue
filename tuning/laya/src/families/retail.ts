@@ -1,0 +1,91 @@
+import { col, type Family, group, val } from "./types";
+
+/** Shop orders. All invented. */
+export const retail: Family = {
+  name: "retail",
+  heldOut: false,
+  rowNoun: "order",
+  entities: ["shopper", "store", "supplier"],
+  pool: [
+    col("order_number", "Order number", "string", ["order id", "basket ref"], "The shop's number for the order."),
+    col("shopper_name", "Shopper", "string", ["purchaser", "patron"], "Who placed the order.", { entity: "shopper" }),
+    col("store_name", "Store", "string", ["shop", "outlet"], "The store that took or filled it.", { entity: "store" }),
+    col("supplier_name", "Supplier", "string", ["maker", "wholesaler"], "Who supplies the main item.", { entity: "supplier" }),
+    col("sales_channel", "Sales channel", "enum", ["storefront", "where sold"], "How the order came in.", {
+      enumValues: [val("Web", "online shop"), val("Mobile app", "app"), val("In store", "counter"), val("Phone", "call centre")],
+      valueGroups: [group("Remote", ["Web", "Mobile app", "Phone"], "not in person")],
+    }),
+    col("merch_area", "Merchandise area", "enum", ["aisle", "shop section"], "The part of the shop the item belongs to.", {
+      enumValues: [
+        val("Apparel", "clothes"),
+        val("Grocery", "food"),
+        val("Electronics", "gadgets"),
+        val("Home goods", "homeware"),
+        val("Toys", "games"),
+      ],
+      valueGroups: [group("Soft goods", ["Apparel", "Home goods"], "textiles")],
+    }),
+    col("tender", "Payment method", "enum", ["tender", "how paid"], "How the shopper paid.", {
+      enumValues: [
+        val("Card", "plastic"),
+        val("Cash", "notes"),
+        val("Gift card", "voucher card"),
+        val("Invoice", "bill later"),
+        val("Wallet", "phone pay"),
+      ],
+      valueGroups: [group("Electronic", ["Card", "Gift card", "Wallet"], "cashless")],
+    }),
+    col("fulfilment", "Fulfilment", "enum", ["delivery method", "handover"], "How the shopper gets the goods.", {
+      enumValues: [
+        val("Shipped", "mailed"),
+        val("Pickup", "collect"),
+        val("Same-day courier", "bike courier"),
+        val("Locker", "parcel box"),
+      ],
+    }),
+    col("order_state", "Order state", "enum", ["lifecycle", "order progress"], "Where the order is now.", {
+      enumValues: [
+        val("Placed", "new"),
+        val("Packed", "boxed"),
+        val("Dispatched", "sent out"),
+        val("Completed", "closed out"),
+        val("Cancelled", "called off"),
+        val("Refunded", "paid back"),
+      ],
+      valueGroups: [
+        group("Open", ["Placed", "Packed", "Dispatched"], "in flight"),
+        group("Ended", ["Completed", "Cancelled", "Refunded"], "wrapped up"),
+      ],
+    }),
+    col("merch_subtotal", "Merchandise subtotal", "currency", ["item cost", "goods price"], "Price of the items before tax and shipping."),
+    col("sales_tax", "Sales tax", "currency", ["levy", "vat charged"], "Tax charged on the order."),
+    col("shipping_charge", "Shipping charge", "currency", ["postage", "delivery price"], "What the shopper paid for delivery."),
+    col("discount_given", "Discount given", "currency", ["promo saving", "markdown given"], "Money taken off the order."),
+    col("profit_share", "Gross profit share", "percent", ["profitability", "markup share"], "Profit as a fraction of price."),
+    col(
+      "return_share",
+      "Return share",
+      "percent",
+      ["give-back share", "sent-back portion"],
+      "Share of the order sent back, as a fraction.",
+    ),
+    col("basket_size", "Basket size", "number", ["line items", "items bought"], "How many items are in the order."),
+    col("loyalty_points", "Loyalty points", "number", ["reward points", "stars earned"], "Points the order earned."),
+    col("parcel_grams", "Parcel weight", "number", ["package mass", "grams"], "Packed weight in grams."),
+    col("satisfaction", "Satisfaction score", "number", ["stars given", "review score"], "The shopper's rating from 1 to 5."),
+    col("ordered_on", "Order date", "date", ["purchase date", "placed on"], "The day it was ordered."),
+    col("ship_by", "Ship-by date", "date", ["dispatch deadline", "send by"], "The day it must leave the warehouse."),
+    col("delivered_on", "Delivery date", "date", ["arrival date", "received on"], "The day it arrived."),
+    col("last_status_change", "Last status change", "datetime", ["updated at", "modified stamp"], "When its state last changed."),
+    col("is_gift", "Gift order", "boolean", ["is present", "for someone else"], "True when it is a gift."),
+    col("rush_handling", "Rush handling", "boolean", ["priority pack", "fast-tracked"], "True when it is packed first."),
+    col("first_purchase", "First purchase", "boolean", ["new shopper order", "debut order"], "True when it is the shopper's first order."),
+    col("backordered", "Backordered", "boolean", ["awaiting restock", "out of stock hold"], "True when an item is out of stock."),
+    col("sku", "SKU", "string", ["item code", "stock keeping unit"], "The main item's code."),
+    col("promo_code", "Promo code", "string", ["coupon", "voucher"], "The code the shopper used."),
+    col("card_number", "Card number", "string", ["pan", "payment card"], "The card used.", { restricted: true }),
+    col("shopper_email", "Shopper email", "string", ["buyer email", "contact address"], "The shopper's email.", { restricted: true }),
+    col("delivery_address", "Delivery address", "string", ["drop location", "ship-to"], "Where it is delivered.", { restricted: true }),
+    col("fraud_score", "Fraud score", "number", ["risk points", "chargeback risk"], "The fraud model's score.", { restricted: true }),
+  ],
+};

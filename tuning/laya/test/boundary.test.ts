@@ -16,7 +16,9 @@ describe("the tuning pilot stays outside the package", () => {
   it("nothing in packages/gridcue imports from tuning/", () => {
     const files = sourceFiles(PACKAGE);
     expect(files.length).toBeGreaterThan(0);
-    const offenders = files.filter((file) => /from\s+["'](?:[^"']*\/)?tuning\/|@gridcue-internal\/laya-tuning/.test(readFileSync(file, "utf8")));
+    const offenders = files.filter((file) =>
+      /from\s+["'](?:[^"']*\/)?tuning\/|@gridcue-internal\/laya-tuning/.test(readFileSync(file, "utf8")),
+    );
     expect(offenders).toEqual([]);
   });
 });
