@@ -1,12 +1,15 @@
 import type { ColumnDescriptor, FilterPredicate, SortSpec, ViewOperation, ViewState } from "gridcue";
 import type { GoldSpan } from "../grammar";
 import { amountText, dayOf, dayRangeText, quotable, rangeText } from "./literals";
+import { nameKey } from "./names";
 import { Buf, type Env, Phrase } from "./phrase";
 
 /** Words for one piece of the utterance: its text, and the spans (local to it) of the gold operations it asks for. */
 export interface Unit {
   text: string;
   spans: GoldSpan[];
+  /** A form GridCue reads only as a whole part: no lead-in before it, and no "please" after it. */
+  whole?: boolean;
 }
 
 type Filter = Extract<ViewOperation, { type: "filter.add" }>;
@@ -22,7 +25,6 @@ const NUMBER_COMPARE: Record<string, readonly string[]> = {
   lt: ["under", "below", "less than", "lower than", "smaller than", "<"],
   lte: ["at most", "at or below", "less than or equal to", "no more than", "up to", "<="],
   eq: ["exactly", "equal to", "equals", "="],
-  neq: ["not equal to", "other than", "anything but", "not exactly"],
 };
 const DAY_COMPARE: Record<string, readonly string[]> = {
   gt: ["after"],
@@ -32,7 +34,7 @@ const DAY_COMPARE: Record<string, readonly string[]> = {
   eq: ["on"],
 };
 /** Comparison words that read without "is" in front: symbols, and verbs. */
-const BARE_COMPARE = new Set([">", ">=", "<", "<=", "=", "equals", "since"]);
+const BARE_COMPARE = new Set([">", ">=", "<", "<=", "=", "equals", "since", "on"]);
 
 /** The verbs a request to narrow the rows starts with. */
 const filterVerb = (env: Env): string =>
@@ -43,14 +45,14 @@ const filterVerb = (env: Env): string =>
     ["keep", 10],
     ["list", 8],
     ["display", 5],
-    ["filter to", 7],
     ["find", 4],
     ["give me", 4],
   ] as const);
 
 /** Whether `kind`'s condition reads after "with": "with weight over 500". The rest need "where". */
 const readsAfterWith = (col: ColumnDescriptor, pred: FilterPredicate): boolean => {
-  if (pred.operator === "isEmpty" || pred.operator === "isNotEmpty") return true;
+  if (pred.operator === "isEmpty") return true;
+  if (pred.operator === "isNotEmpty") return false;
   if (col.kind === "boolean") return true;
   if (col.kind === "enum") return false;
   if (col.kind === "string") return pred.operator === "contains" || pred.operator === "startsWith";
@@ -95,23 +97,15 @@ const writeCondition = (p: Phrase, pred: FilterPredicate, mode: "with" | "where"
   const where = mode === "where";
   const op = pred.operator;
 
+  // The empty forms GridCue reads: "no X" before the column, "X is empty" or "X is not blank" after it.
   if (op === "isEmpty" || op === "isNotEmpty") {
-    if (!where) {
-      if (op === "isEmpty") {
-        const form = dice.pick(["no", "no", "an empty", "a blank", "a missing"] as const);
-        p.say(`${form} `);
-        p.column(col.id);
-      } else if (dice.chance(0.6)) {
-        p.say("a ");
-        p.column(col.id);
-      } else {
-        p.column(col.id);
-        p.say(" filled in");
-      }
+    if (!where && op === "isEmpty") {
+      p.say("no ");
+      p.column(col.id);
       return true;
     }
     p.column(col.id);
-    p.say(` is ${dice.pick(op === "isEmpty" ? ["empty", "blank", "missing", "not set"] : ["not empty", "not blank", "filled in", "set"])}`);
+    p.say(` ${dice.pick(op === "isEmpty" ? ["is empty", "is blank", "is missing"] : ["is not empty", "is not blank", "isn't empty"])}`);
     return true;
   }
 
@@ -171,26 +165,20 @@ const writeCondition = (p: Phrase, pred: FilterPredicate, mode: "with" | "where"
     const texts = (Array.isArray(pred.value) ? pred.value : [pred.value]).map((v) => String(v));
     if (texts.length === 0 || !texts.every(quotable)) return false;
     const quoted = (text: string) => () => p.literal(`"${text}"`, text, "value");
+    // The text forms GridCue reads: "containing" (never "with" or "is"), "starts with" and "is exactly", each after
+    // the column's own name: GridCue reads a text after an entity word ("sellers") as no column's.
     if (op === "contains") {
-      p.column(col.id);
-      p.say(where ? dice.pick([" contains ", " includes "]) : dice.pick([" containing ", " with "]));
+      p.column(col.id, undefined, true);
+      p.say(where ? dice.pick([" contains ", " containing "]) : " containing ");
       quoted(texts[0] as string)();
     } else if (op === "startsWith") {
-      p.column(col.id);
+      p.column(col.id, undefined, true);
       p.say(where ? dice.pick([" starts with ", " begins with "]) : dice.pick([" starting with ", " beginning with "]));
       quoted(texts[0] as string)();
     } else if (op === "eq") {
-      p.column(col.id);
+      p.column(col.id, undefined, true);
       p.say(dice.pick([" is exactly ", " equals ", " is exactly ", " = "]));
       quoted(texts[0] as string)();
-    } else if (op === "neq") {
-      p.column(col.id);
-      p.say(dice.pick([" is not ", " isn't ", " is not exactly "]));
-      quoted(texts[0] as string)();
-    } else if (op === "in") {
-      p.column(col.id);
-      p.say(dice.pick([" is one of ", " is either ", " is "]));
-      p.list(texts.map(quoted), "or");
     } else return false;
     return true;
   }
@@ -211,12 +199,7 @@ const writeCondition = (p: Phrase, pred: FilterPredicate, mode: "with" | "where"
     p.value(col.id, unique);
     return true;
   }
-  if (op === "neq") {
-    p.column(col.id);
-    p.say(dice.pick([" is not ", " isn't ", " is anything but "]));
-    p.value(col.id, unique);
-    return true;
-  }
+  // No "isn't" or "except": GridCue reads an exclusion as "is one of" the other values, and the gold draws none.
   if (op === "in") {
     p.column(col.id);
     p.say(dice.pick([" is ", " is either ", " is one of ", " is "]));
@@ -236,7 +219,6 @@ const filterUnit = (env: Env, op: Filter, index: number): Unit | undefined => {
   const pred = op.predicate;
   const col = names.column(pred.columnId);
   const p = new Phrase(env, index);
-  const verb = filterVerb(env);
   let chunks: string[][] = [];
   const clean = () => chunksAreClean(env, col.id, chunks);
   const writeIds = (joiner: "and" | "or" = "or") =>
@@ -246,15 +228,14 @@ const filterUnit = (env: Env, op: Filter, index: number): Unit | undefined => {
     );
 
   p.begin();
-  if (col.kind === "enum" && (pred.operator === "eq" || pred.operator === "in" || pred.operator === "neq")) {
+  const verb = keepWords(p);
+  if (col.kind === "enum" && (pred.operator === "eq" || pred.operator === "in")) {
     const ids = enumValueIds(pred);
     chunks = valueChunks(env, col.id, ids);
     const frame = dice.weighted([
-      ["valueFirst", pred.operator === "neq" ? 0 : 36],
+      ["valueFirst", 36],
       ["where", 30],
       ["that", pred.operator === "in" ? 0 : 8],
-      ["except", pred.operator === "neq" ? 40 : 0],
-      ["exclude", pred.operator === "neq" ? 18 : 0],
     ] as const);
     if (frame === "valueFirst" && clean()) {
       p.say(`${verb} `);
@@ -266,17 +247,6 @@ const filterUnit = (env: Env, op: Filter, index: number): Unit | undefined => {
       p.rowsOrGeneric();
       p.say(" that are ");
       writeIds();
-    } else if (frame === "except" && clean()) {
-      p.say(`${verb} `);
-      p.rowsOrGeneric();
-      p.say(` ${dice.pick(["except", "other than", "but not", "excluding"])} `);
-      writeIds();
-    } else if (frame === "exclude" && clean()) {
-      p.say(dice.pick(["exclude", "hide", "remove"]));
-      p.say(" the ");
-      writeIds("and");
-      p.say(" ");
-      p.rowsOrGeneric();
     } else {
       p.say(`${verb} `);
       p.rowsOrGeneric();
@@ -285,19 +255,16 @@ const filterUnit = (env: Env, op: Filter, index: number): Unit | undefined => {
     }
   } else {
     const mode = readsAfterWith(col, pred) && dice.chance(0.6) ? "with" : "where";
-    const shape = dice.weighted([
-      ["noun", 70],
-      ["bare", 18],
-      ["filterTo", 12],
-    ] as const);
-    if (shape === "bare" && mode === "with") {
+    // Before a text form, GridCue reads the Row Noun only in its plain plurals ("shipments", "boxes", not
+    // "opportunities"), and no other word for the rows: there, the condition follows the verb.
+    const noun = names.schema.rowNoun?.toLowerCase();
+    const nounReads = !!noun && (env.names.rowNouns === `${noun}s` || env.names.rowNouns === `${noun}es`);
+    if (col.kind === "string" && !nounReads) {
       p.say(`${verb} `);
       if (!writeCondition(p, pred, "with")) return undefined;
-    } else if (shape === "filterTo") {
-      p.say("filter to ");
-      p.rowsOrGeneric();
-      p.say(mode === "with" ? " with " : " where ");
-      if (!writeCondition(p, pred, mode)) return undefined;
+    } else if (mode === "with" && dice.chance(0.2)) {
+      p.say(`${verb} `);
+      if (!writeCondition(p, pred, "with")) return undefined;
     } else {
       p.say(`${verb} `);
       p.rowsOrGeneric();
@@ -309,18 +276,33 @@ const filterUnit = (env: Env, op: Filter, index: number): Unit | undefined => {
   return { text: p.text, spans: [p.span()] };
 };
 
+/**
+ * The verb a filter starts with. On a view that has filters, and with no clear or reset in the request, a new filter
+ * would replace them (ADR 0017): "also" says to keep them, and is recorded as an `adds` cue.
+ */
+const keepWords = (p: Phrase): string => {
+  const verb = filterVerb(p.env);
+  if (!p.env.keepsFilters) return verb;
+  p.cue("also", "adds");
+  p.say(" ");
+  return verb === "only" ? "keep only" : verb;
+};
+
 /** Two or three filters in one clause: "show shipments with weight over 500 and freight cost under $2k". */
 export const fusedFilters = (env: Env, ops: Array<{ op: Filter; index: number }>): Unit | undefined => {
   const buf = new Buf();
   const cols = ops.map(({ op }) => env.names.column(op.predicate.columnId));
   if (!ops.every(({ op }, i) => readsAfterWith(cols[i] as ColumnDescriptor, op.predicate))) return undefined;
-  buf.text += `${filterVerb(env)} ${env.proper ? (env.names.rowNouns ?? "rows") : (env.names.rowNouns ?? "rows").toLowerCase()} with `;
   const phrases = ops.map(({ index }) => new Phrase(env, index, buf));
+  // With an "also", the first filter's phrase starts before it, so the cue lies in its phrase.
+  if (env.keepsFilters) (phrases[0] as Phrase).begin();
+  const verb = keepWords(phrases[0] as Phrase);
+  buf.text += `${verb} ${env.proper ? (env.names.rowNouns ?? "rows") : (env.names.rowNouns ?? "rows").toLowerCase()} with `;
   const spans: GoldSpan[] = [];
   for (let i = 0; i < ops.length; i++) {
     const p = phrases[i] as Phrase;
     if (i > 0) buf.text += env.dice.pick([" and ", " and ", ", "]);
-    p.begin();
+    if (i > 0 || !env.keepsFilters) p.begin();
     if (!writeCondition(p, (ops[i] as { op: Filter }).op.predicate, "with")) return undefined;
     p.end();
     spans.push(p.span());
@@ -329,8 +311,10 @@ export const fusedFilters = (env: Env, ops: Array<{ op: Filter; index: number }>
 };
 
 /** What a sort direction is called for a kind of column. */
-const directionWords = (col: ColumnDescriptor, dir: "asc" | "desc", env: Env): string => {
+const directionWords = (col: ColumnDescriptor, dir: "asc" | "desc", env: Env, sized = true): string => {
   const { dice } = env;
+  // A size or age word sorts only a column that holds a size: beside a level that holds none, GridCue asks which column.
+  if (!sized && (NUMERIC.has(col.kind) || TIMED.has(col.kind))) return dir === "desc" ? "descending" : "ascending";
   if (NUMERIC.has(col.kind)) {
     return dir === "desc"
       ? dice.pick([
@@ -346,7 +330,7 @@ const directionWords = (col: ColumnDescriptor, dir: "asc" | "desc", env: Env): s
   }
   if (TIMED.has(col.kind)) {
     return dir === "desc"
-      ? dice.pick(["newest first", "latest first", "most recent first", "descending", "newest to oldest"])
+      ? dice.pick(["newest first", "latest first", "descending", "newest to oldest"])
       : dice.pick(["oldest first", "earliest first", "ascending", "oldest to newest"]);
   }
   if (col.kind === "boolean") return dir === "desc" ? "descending" : "ascending";
@@ -373,7 +357,6 @@ const sortUnit = (env: Env, op: Sort, index: number, start: ViewState): Unit => 
       ["remove the sort", 10],
       ["remove all sorting", 10],
       ["drop the sort", 5],
-      ["unsort", 8],
       ["clear sorting", 12],
     ] as const);
     p.cue(form, "clear");
@@ -381,14 +364,21 @@ const sortUnit = (env: Env, op: Sort, index: number, start: ViewState): Unit => 
     return { text: p.text, spans: [p.span()] };
   }
   const adding = extension(start.sorts, op.sorts, sameSort);
-  const written = adding && dice.chance(0.85) ? op.sorts.slice(start.sorts.length) : op.sorts;
+  // GridCue gives the levels a request names one direction, so a sort that adds a level of another direction names
+  // only the added levels.
+  const mixed = new Set(op.sorts.map((s) => s.direction)).size > 1;
+  const written = adding && (mixed || dice.chance(0.85)) ? op.sorts.slice(start.sorts.length) : op.sorts;
   const addedOnly = written.length < op.sorts.length;
+  const sized = written.every((s) => {
+    const kind = names.column(s.columnId).kind;
+    return NUMERIC.has(kind) || TIMED.has(kind);
+  });
   const item = (s: SortSpec, withDirection: boolean) => () => {
     const col = names.column(s.columnId);
-    p.column(s.columnId);
+    p.column(s.columnId, undefined, written.length > 1);
     if (withDirection) {
       p.say(dice.chance(0.3) ? ", " : " ");
-      p.directionWord(directionWords(col, s.direction, env), s.direction);
+      p.directionWord(directionWords(col, s.direction, env, sized), s.direction);
     }
   };
   const explicit = (s: SortSpec) => s.direction === "desc" || dice.chance(0.85);
@@ -398,7 +388,7 @@ const sortUnit = (env: Env, op: Sort, index: number, start: ViewState): Unit => 
       p.columnList(written.map((s) => s.columnId));
       p.say(" ");
       p.directionWord(
-        directionWords(names.column((written[0] as SortSpec).columnId), (written[0] as SortSpec).direction, env),
+        directionWords(names.column((written[0] as SortSpec).columnId), (written[0] as SortSpec).direction, env, sized),
         (written[0] as SortSpec).direction,
       );
       return;
@@ -468,40 +458,51 @@ const sortUnit = (env: Env, op: Sort, index: number, start: ViewState): Unit => 
   return { text: p.text, spans: [p.span()] };
 };
 
-const limitUnit = (env: Env, op: Extract<ViewOperation, { type: "limit.set" }>, index: number): Unit => {
+/**
+ * Whether GridCue reads a count form's words on this schema: not when a name the schema declares holds the form's own
+ * noun ("Stop count" beside "remove the count"), or is written whole in its words.
+ */
+const countFormReads = (env: Env, words: string, noun: string): boolean => {
+  const said = ` ${nameKey(words)} `;
+  return !env.names.schema.columns.some((c) =>
+    [
+      c.label,
+      ...(c.aliases ?? []),
+      ...(c.enumValues ?? []).flatMap((v) => [v.label, ...(v.aliases ?? [])]),
+      ...(c.valueGroups ?? []).flatMap((g) => [g.label, ...(g.aliases ?? [])]),
+    ].some((name) => nameKey(name).split(" ").includes(noun) || said.includes(` ${nameKey(name)} `)),
+  );
+};
+
+const limitUnit = (env: Env, op: Extract<ViewOperation, { type: "limit.set" }>, index: number): Unit | undefined => {
   const { dice } = env;
   const p = new Phrase(env, index);
   p.begin();
+  // The count forms GridCue reads, each a whole part: "show only the first 5 rows", and "remove the count" to clear it.
   if (op.count === null) {
-    p.cue(
-      dice.weighted([
-        ["show every row", 40],
-        ["show all rows", 15],
-        ["remove the count", 15],
-        ["no count", 8],
-        ["show every row again", 10],
-        ["remove the limit", 12],
-      ] as const),
-      "clear",
-    );
+    const forms = (
+      [
+        ["show all rows", "row"],
+        ["remove the count", "count"],
+      ] as const
+    ).filter(([words, noun]) => countFormReads(env, words, noun));
+    if (forms.length === 0) return undefined;
+    p.cue(dice.pick(forms)[0], "clear");
   } else {
     const n = op.count;
     const shown = n >= 1000 && dice.chance(0.5) ? n.toLocaleString("en-US") : String(n);
     const form = dice.weighted([
-      ["show only the first N rows", 45],
-      ["only the first N rows", 20],
-      ["show the first N rows", 12],
-      ["limit it to N rows", 8],
-      ["just the first N", 6],
-      ["only N rows", 9],
+      [n === 1 ? "show only the first N row" : "show only the first N rows", 65],
+      [n === 1 ? "only the first N row" : "only the first N rows", 35],
     ] as const);
+    if (!countFormReads(env, form.replace("N", shown), "row")) return undefined;
     const at = form.indexOf("N");
     p.say(form.slice(0, at));
     p.literal(shown, n, "count");
     p.say(form.slice(at + 1));
   }
   p.end();
-  return { text: p.text, spans: [p.span()] };
+  return { text: p.text, spans: [p.span()], whole: true };
 };
 
 /** "Top 5 shipments by freight cost": a sort of one column and the count that follows it, in one clause. */
@@ -579,15 +580,15 @@ const groupUnit = (env: Env, op: Group, index: number, start: ViewState): Unit =
     if (written.length === 2 && !addedOnly) {
       const [outer, inner] = written as [string, string];
       if (dice.chance(0.5)) {
-        p.column(inner);
+        p.column(inner, undefined, true);
         p.say(" ");
         p.cue(dice.pick(["within", "inside", "in each", "for each", "per", "nested in", "under"]), "reversal");
         p.say(" ");
-        p.column(outer);
+        p.column(outer, undefined, true);
       } else {
-        p.column(outer);
+        p.column(outer, undefined, true);
         p.say(dice.pick([" and ", ", ", " followed by ", ", and "]));
-        p.column(inner);
+        p.column(inner, undefined, true);
       }
       return;
     }
@@ -651,7 +652,7 @@ const columnsUnit = (env: Env, op: Extract<ViewOperation, { type: "columns.show"
     p.say(one ? " column" : " columns");
   } else if (form === "alt") {
     if (hide) {
-      p.say(dice.pick(["drop ", "hide away ", "don't show "]));
+      p.say("hide ");
       p.columnList(ids);
     } else {
       p.say(dice.pick(["unhide ", "bring back ", "show me "]));
@@ -665,94 +666,148 @@ const columnsUnit = (env: Env, op: Extract<ViewOperation, { type: "columns.show"
   return { text: p.text, spans: [p.span()] };
 };
 
-const orderUnit = (env: Env, op: Extract<ViewOperation, { type: "columns.order" }>, index: number): Unit => {
-  const { dice } = env;
-  const p = new Phrase(env, index);
-  p.begin();
-  const form = dice.weighted([
-    ["put {c} first", 30],
-    ["move {c} to the front", 22],
-    ["put {c} at the front", 10],
-    ["move {c} to the left", 12],
-    ["bring {c} to the front", 10],
-    ["put {c} to the left", 8],
-    ["move {c} first", 8],
-  ] as const);
-  const at = form.indexOf("{c}");
-  p.say(form.slice(0, at));
-  p.columnList(op.columnIds);
-  p.say(form.slice(at + 3));
-  p.end();
-  return { text: p.text, spans: [p.span()] };
+/**
+ * "Show only the a and b columns": the show, the hide of every other column and the order GridCue builds together
+ * (`columns.only`), in one clause. The verb carries the order, "only" the hide, and the names the show.
+ */
+export const onlyUnit = (env: Env, ops: ReadonlyArray<{ op: ViewOperation; index: number }>): Unit | undefined => {
+  const show = ops.find((o) => o.op.type === "columns.show");
+  const hide = ops.find((o) => o.op.type === "columns.hide");
+  const order = ops.find((o) => o.op.type === "columns.order");
+  if (show?.op.type !== "columns.show" || !order) return undefined;
+  const buf = new Buf();
+  const verb = new Phrase(env, order.index, buf);
+  const only = hide ? new Phrase(env, hide.index, buf) : undefined;
+  const names = new Phrase(env, show.index, buf);
+  verb
+    .begin()
+    .say(env.dice.pick(["show", "show", "keep"]))
+    .end();
+  buf.text += " ";
+  if (only) only.begin().say("only").end();
+  else buf.text += "only";
+  buf.text += " ";
+  names.begin().say("the ");
+  names.columnList(show.op.columnIds, "and", true);
+  names.say(show.op.columnIds.length === 1 ? " column" : " columns").end();
+  return { text: buf.text, spans: [verb.span(), ...(only ? [only.span()] : []), names.span()] };
 };
 
-const pinUnit = (env: Env, op: Extract<ViewOperation, { type: "columns.pin" }>, index: number): Unit => {
+/** Whether a column's name, in a pin form, needs "column" after it: a yes/no column's name also says which rows. */
+const needsColumnWord = (env: Env, ids: readonly string[]): boolean => ids.some((id) => env.names.column(id).kind === "boolean");
+
+/**
+ * A pin or unpin. With `show`, the pin's last columns are hidden, and GridCue shows them too: their names carry the
+ * show, and the words before them the pin.
+ */
+export const pinUnit = (
+  env: Env,
+  op: Extract<ViewOperation, { type: "columns.pin" }>,
+  index: number,
+  show?: { index: number; columnIds: readonly string[] },
+): Unit | undefined => {
   const { dice } = env;
-  const p = new Phrase(env, index);
+  const buf = new Buf();
+  const p = new Phrase(env, index, buf);
+  const s = show && new Phrase(env, show.index, buf);
+  const hidden = new Set(show?.columnIds ?? []);
+  const ids = op.columnIds;
+  // The hidden columns come last, so the pin's words and the show's don't overlap.
+  if (ids.findIndex((id) => hidden.has(id)) !== ids.length - hidden.size) return undefined;
+  const named = needsColumnWord(env, ids) || dice.chance(0.25);
+  const noun = ids.length === 1 ? " column" : " columns";
+  const names = () => {
+    ids.forEach((id, i) => {
+      if (i > 0) buf.text += i === ids.length - 1 ? " and " : ", ";
+      if (s && id === ids[ids.length - hidden.size]) {
+        p.end();
+        s.begin();
+      }
+      (s && hidden.has(id) ? s : p).column(id, undefined, true);
+    });
+    if (s) s.end();
+  };
   p.begin();
   if (op.position === "none") {
-    p.say(dice.pick(["unpin ", "unpin ", "unpin the "]));
-    if (op.columnIds.length === 0) p.say("everything");
-    else p.columnList(op.columnIds);
-  } else if (dice.chance(0.2)) {
+    p.say(named ? "unpin the " : "unpin ");
+    names();
+    if (named) buf.text += noun;
+  } else if (op.position === "start" && dice.chance(0.2)) {
+    // "Freeze" reads only with "column" after the names.
     p.say("freeze the ");
-    p.columnList(op.columnIds);
-    p.say(op.columnIds.length === 1 ? " column" : " columns");
-    if (op.position === "end") p.say(" to the right");
+    names();
+    buf.text += noun;
   } else {
-    p.say("pin ");
-    p.columnList(op.columnIds);
-    if (op.position === "end") p.say(dice.pick([" to the right", " to the right", " to the end"]));
-    else if (dice.chance(0.4)) p.say(dice.pick([" to the left", " to the left", " to the start"]));
+    p.say(named ? "pin the " : "pin ");
+    names();
+    if (named) buf.text += noun;
+    if (op.position === "end") buf.text += dice.pick([" to the right", " to the right", " to the end"]);
+    else if (dice.chance(0.4)) buf.text += dice.pick([" to the left", " to the left", " to the start"]);
   }
-  p.end();
-  return { text: p.text, spans: [p.span()] };
+  if (!s) p.end();
+  return { text: buf.text, spans: s ? [s.span(), p.span()] : [p.span()], whole: true };
 };
 
-const totalUnit = (env: Env, op: Extract<ViewOperation, { type: "aggregation.set" }>, index: number): Unit => {
+/**
+ * A total, in the words GridCue reads: "total X", "sum of X", "average X", "show the average of X". With `show`, the
+ * column is hidden, and GridCue shows it too: the total's words carry the total, and the column's name the show.
+ */
+export const totalUnit = (
+  env: Env,
+  op: Extract<ViewOperation, { type: "aggregation.set" }>,
+  index: number,
+  start: ViewState,
+  show?: number,
+): Unit | undefined => {
   const { dice } = env;
-  const p = new Phrase(env, index);
+  const buf = new Buf();
+  const p = new Phrase(env, index, buf);
+  const shown = show === undefined ? undefined : new Phrase(env, show, buf);
   p.begin();
   if (op.aggregations.length === 0) {
-    p.cue(dice.pick(["remove the totals", "clear the totals", "no totals"]), "clear");
+    p.cue(dice.pick(["remove the totals", "clear the totals"]), "clear");
   } else {
+    // The words name only the new total: GridCue keeps the view's others.
+    const added = op.aggregations.filter((a) => !start.aggregations.some((b) => b.columnId === a.columnId && b.function === a.function));
+    const [total] = added;
+    if (!total || added.length > 1) return undefined;
     const words: Record<string, readonly string[]> = {
-      sum: ["total", "show the total of", "sum of"],
-      avg: ["average", "show the average of", "show the average"],
-      min: ["show the minimum of", "show the lowest"],
-      max: ["show the maximum of", "show the highest"],
-      count: ["show the count of", "count"],
+      sum: ["total", "total", "show the total of", "sum of", "show total"],
+      avg: ["average", "average", "show the average of"],
     };
-    p.list(
-      op.aggregations.map((a) => () => {
-        p.say(`${dice.pick(words[a.function] ?? ["total"])} `);
-        p.column(a.columnId);
-      }),
-    );
+    const options = words[total.function];
+    if (!options) return undefined;
+    if (start.aggregations.length > 0 && dice.chance(0.3)) {
+      p.cue("also", "adds");
+      p.say(" ");
+    }
+    p.say(dice.pick(options));
+    if (shown) {
+      p.end();
+      buf.text += " ";
+      shown.begin();
+      shown.column(total.columnId, undefined, true);
+      shown.end();
+      return { text: buf.text, spans: [shown.span(), p.span()], whole: true };
+    }
+    p.say(" ");
+    p.column(total.columnId, undefined, true);
   }
   p.end();
-  return { text: p.text, spans: [p.span()] };
+  return { text: p.text, spans: [p.span()], whole: true };
 };
 
-const densityUnit = (env: Env, op: Extract<ViewOperation, { type: "density.set" }>, index: number): Unit => {
+/** A density, in the words GridCue reads: "compact view", "spacious rows", "use comfortable density". */
+const densityUnit = (env: Env, op: Extract<ViewOperation, { type: "density.set" }>, index: number): Unit | undefined => {
   const { dice } = env;
   const p = new Phrase(env, index);
   p.begin();
   const d = op.density;
-  p.say(
-    dice.pick([
-      `${d} view`,
-      `${d} rows`,
-      `${d} density`,
-      `use ${d} density`,
-      `switch to ${d} view`,
-      `show ${d} rows`,
-      `make the view ${d}`,
-      `make the rows ${d}`,
-    ]),
-  );
+  const forms = [`${d} view`, `${d} rows`, `${d} density`, `${d} mode`, `use ${d} density`].filter((f) => countFormReads(env, f, ""));
+  if (forms.length === 0) return undefined;
+  p.say(dice.pick(forms));
   p.end();
-  return { text: p.text, spans: [p.span()] };
+  return { text: p.text, spans: [p.span()], whole: true };
 };
 
 const resetUnit = (env: Env, index: number): Unit => {
@@ -767,9 +822,7 @@ const resetUnit = (env: Env, index: number): Unit => {
       ["reset to default", 10],
       ["reset back to normal", 5],
       ["clear everything", 10],
-      ["reset the grid", 8],
       ["restore the default view", 6],
-      ["go back to the default view", 6],
     ] as const),
     "reset",
   );
@@ -787,8 +840,6 @@ const filterClearUnit = (env: Env, index: number): Unit => {
       ["clear all filters", 14],
       ["remove the filters", 18],
       ["remove all filters", 10],
-      ["take off the filters", 8],
-      ["drop the filters", 6],
       ["remove filtering", 6],
       ["clear filtering", 8],
     ] as const),
@@ -813,11 +864,12 @@ export const unitFor = (env: Env, op: ViewOperation, index: number, start: ViewS
     case "columns.hide":
       return columnsUnit(env, op, index);
     case "columns.order":
-      return orderUnit(env, op, index);
+      // A column order comes only with "show only", which `unitsFor` writes as one unit.
+      return undefined;
     case "columns.pin":
       return pinUnit(env, op, index);
     case "aggregation.set":
-      return totalUnit(env, op, index);
+      return totalUnit(env, op, index, start);
     case "density.set":
       return densityUnit(env, op, index);
     case "limit.set":

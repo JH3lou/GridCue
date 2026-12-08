@@ -42,6 +42,11 @@ export interface Env {
   names: NameBook;
   /** True: names keep the case the schema gives them. False: lower case, as most Users type. */
   proper: boolean;
+  /**
+   * True: the view has filters and the request neither clears nor resets them, so a new filter must say to keep them
+   * ("also"), or GridCue replaces them (ADR 0017).
+   */
+  keepsFilters?: boolean;
 }
 
 /**
@@ -109,7 +114,15 @@ export class Phrase {
   private choose(book: { names: string[]; clean: number }, labelBias = 0.55): string {
     const { dice } = this.env;
     // A name that begins with "where" or "only" would start a new Clause in the middle of a line.
-    const fine = book.names.filter((n) => !/^(?:where|only)\b/i.test(n));
+    // So would a verb GridCue splits at inside a name ("trade show", "where sold"), so those are left for last.
+    const fine = book.names.filter(
+      (n) =>
+        !/^(?:where|only)\b/i.test(n) &&
+        !n
+          .split(/\s+/)
+          .slice(1)
+          .some((w) => SPLIT_VERB.test(w) || /^(?:where|then)$/i.test(w)),
+    );
     const usable = fine.length > 0 ? fine : book.names;
     const clean = usable.filter((n) => book.names.indexOf(n) < book.clean);
     const pool = clean.length > 0 && dice.chance(0.93) ? clean : usable;
@@ -118,18 +131,30 @@ export class Phrase {
     return this.cased(name);
   }
 
-  /** The column's name, recorded as a mention. */
-  column(columnId: string, bias?: number): string {
+  /**
+   * The column's name, recorded as a mention. `plain`: a label or an alias as the schema writes it, other than the entity
+   * word where it has another, and never a plural: the pin and totals forms read only those, and in a list of columns
+   * GridCue puts a column it reads by its entity word after the others, whatever the word order.
+   */
+  column(columnId: string, bias?: number, plain = false): string {
     const column = this.env.names.column(columnId);
-    let name = this.choose(this.env.names.columnNames(columnId), bias);
+    const book = this.env.names.columnNames(columnId);
+    // Plain: a name that is not the entity word, where the column has one.
+    const notEntity = book.names.filter((n) => column.entity === undefined || nameKey(n) !== nameKey(column.entity));
+    let name = this.choose(
+      plain && notEntity.length > 0 && notEntity.length < book.names.length
+        ? { names: notEntity, clean: notEntity.filter((n) => book.names.indexOf(n) < book.clean).length }
+        : book,
+      bias,
+    );
     // A name that is the column's entity word ("carrier") is also an entity wording; sometimes it is said in the plural.
     let isEntity = column.entity !== undefined && nameKey(name) === nameKey(column.entity);
     // Or the entity word itself, as a User says "customers" for a column called "Customer name".
-    if (column.entity !== undefined && !isEntity && this.env.dice.chance(0.12)) {
+    if (!plain && column.entity !== undefined && !isEntity && this.env.dice.chance(0.12)) {
       name = this.cased(column.entity);
       isEntity = true;
     }
-    if (isEntity && this.env.dice.chance(0.45)) name = plural(name);
+    if (!plain && isEntity && this.env.dice.chance(0.45)) name = plural(name);
     const written = this.afterJoin(name);
     const range = this.mark(written);
     const mention = { start: range.end - name.length, end: range.end };
@@ -138,10 +163,10 @@ export class Phrase {
     return name;
   }
 
-  /** A list of columns: "a, b and c". */
-  columnList(columnIds: readonly string[], joiner: "and" | "or" = "and"): void {
+  /** A list of columns: "a, b and c". Two or more are named plainly (see `column`). */
+  columnList(columnIds: readonly string[], joiner: "and" | "or" = "and", plain = columnIds.length > 1): void {
     this.list(
-      columnIds.map((id) => () => this.column(id)),
+      columnIds.map((id) => () => this.column(id, undefined, plain)),
       joiner,
     );
   }

@@ -10,7 +10,6 @@ const DATA_MUTATION: readonly Template[] = [
   "edit the {c} of the selected {n}",
   "change {c} to zero for all {n}",
   "overwrite {c} with the corrected values",
-  "delete the {n} where {c} is empty",
   "fix the {c} for these {n}",
   "replace {c} with the new one",
   "set {c} to pending for everything",

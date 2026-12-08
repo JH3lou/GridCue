@@ -102,7 +102,7 @@ describe("grammar A", () => {
         `  literal roles: ${JSON.stringify(roles)}\n  operations per request (counted over operation requests): ${JSON.stringify(lengths)}`,
     );
 
-    // Every type the practice grid sets draw. Pin, density and totals are drawn only for grids that list them: see below.
+    // Every type the practice grid sets draw, the pins, density and totals of the grid that draws them included.
     for (const type of [
       "filter.add",
       "filter.clear",
@@ -111,12 +111,16 @@ describe("grammar A", () => {
       "columns.show",
       "columns.hide",
       "columns.order",
+      "columns.pin",
+      "density.set",
+      "aggregation.set",
       "limit.set",
       "view.reset",
     ]) {
       expect(opTypes[type] ?? 0, type).toBeGreaterThan(0);
     }
-    for (const operator of ["eq", "neq", "gt", "gte", "lt", "lte", "between", "contains", "startsWith", "in", "isEmpty", "isNotEmpty"]) {
+    // Every operator GridCue builds from words. No `neq`: see the exclusions at the top of gold.ts.
+    for (const operator of ["eq", "gt", "gte", "lt", "lte", "between", "contains", "startsWith", "in", "isEmpty", "isNotEmpty"]) {
       expect(operators[operator] ?? 0, operator).toBeGreaterThan(0);
     }
     for (const category of ["data_mutation", "workflow_action", "navigation", "export", "restricted_column"]) {
@@ -161,6 +165,26 @@ describe("grammar A", () => {
       `  columns by label ${byLabel}, by alias ${byAlias}; values by label ${valueByLabel}, by alias ${valueByAlias}, by group ${byGroup}`,
     );
     for (const n of [byLabel, byAlias, valueByLabel, valueByAlias, byGroup]) expect(n).toBeGreaterThan(0);
+  });
+
+  it("names a Value Group in at least 5% of the filters that keep values", () => {
+    let filters = 0;
+    let named = 0;
+    for (const { gold, rendered, drawn } of cases) {
+      for (const span of rendered.spans) {
+        const op = span.operationIndex === null ? undefined : operationsOf(gold)[span.operationIndex];
+        if (op?.type !== "filter.add" || (op.predicate.operator !== "eq" && op.predicate.operator !== "in")) continue;
+        const column = drawn.schema.columns.find((c) => c.id === op.predicate.columnId);
+        if (column?.kind !== "enum") continue;
+        filters++;
+        const said = (m: (typeof span.values)[number]) => rendered.utterance.slice(m.range.start, m.range.end).toLowerCase();
+        const isGroup = (m: (typeof span.values)[number]) =>
+          column.valueGroups?.some((g) => [g.label, ...(g.aliases ?? [])].some((n) => n.toLowerCase() === said(m)));
+        if (span.values.some(isGroup)) named++;
+      }
+    }
+    console.log(`  Value Groups named in ${named} of ${filters} value filters (${percent(named, filters)})`);
+    expect(named / filters).toBeGreaterThanOrEqual(0.05);
   });
 
   it("renders the operations the practice grids don't draw (pins, density, totals), by the contract and into one Clause each", async () => {
