@@ -115,9 +115,11 @@ export class Phrase {
     const { dice } = this.env;
     // A name that begins with "where" or "only" would start a new Clause in the middle of a line.
     // So would a verb GridCue splits at inside a name ("trade show", "where sold"), so those are left for last.
+    // And a "no" or "not" inside a name ("tracking no") reads as a negation or an empty form.
     const fine = book.names.filter(
       (n) =>
         !/^(?:where|only)\b/i.test(n) &&
+        !/\b(?:no|not|without|none)\b/i.test(n) &&
         !n
           .split(/\s+/)
           .slice(1)

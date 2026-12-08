@@ -1,4 +1,5 @@
 import type { NotRequestGold, UnsupportedGold } from "../gold";
+import { plural } from "./names";
 import type { Unit } from "./operations";
 import { type Env, Phrase } from "./phrase";
 
@@ -154,6 +155,24 @@ const unit = (env: Env, template: Template, columnId: string | undefined): Unit 
   return { text: p.text, spans: [p.span()] };
 };
 
+/**
+ * Templates whose own words name none of the schema's entities ("manager", "team"): GridCue would ask whether such a
+ * word means the column or the records, and no gold words say which. All of them when none is left.
+ */
+const freeOfEntities = (env: Env, templates: readonly Template[]): readonly Template[] => {
+  const entities = new Set(
+    env.names.schema.columns.flatMap((c) => (c.entity ? [c.entity.toLowerCase(), plural(c.entity.toLowerCase())] : [])),
+  );
+  const free = templates.filter(
+    (t) =>
+      !t
+        .toLowerCase()
+        .split(/[^a-z]+/)
+        .some((w) => entities.has(w)),
+  );
+  return free.length > 0 ? free : templates;
+};
+
 /** The words for gold that is not a view change, as one unit. */
 export const refusalUnit = (env: Env, gold: UnsupportedGold | NotRequestGold): Unit => {
   const { dice } = env;
@@ -167,13 +186,15 @@ export const refusalUnit = (env: Env, gold: UnsupportedGold | NotRequestGold): U
     }[gold.category];
     // A template that names the column needs one; the others may not.
     const usable = templates.filter((t) => gold.columnId !== undefined || !t.includes("{c}"));
-    return unit(env, dice.pick(usable), gold.columnId);
+    return unit(env, dice.pick(freeOfEntities(env, usable)), gold.columnId);
   }
   if (gold.topic === "chitchat") {
     const p = new Phrase(env, null);
-    p.begin().say(dice.pick(CHITCHAT)).end();
+    p.begin()
+      .say(dice.pick(freeOfEntities(env, CHITCHAT)))
+      .end();
     return { text: p.text, spans: [p.span()] };
   }
   const templates = { "question-about-data": QUESTION, "mention-only": MENTION_ONLY, opinion: OPINION }[gold.topic];
-  return unit(env, dice.pick(templates), gold.columnId);
+  return unit(env, dice.pick(freeOfEntities(env, templates)), gold.columnId);
 };

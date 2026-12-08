@@ -42,6 +42,10 @@ import type { CapabilitySet, DrawnSchema, NamingStyle, ViewAdapter } from "./sch
  * - **A count on a view with no sort.** GridCue asks "first N by which column?" (ADR 0027).
  * - **A count beside an empty or filled-in form.** GridCue reads the count as an amount for the form's part, and asks.
  * - **A pin or total on a column the same request hides.** GridCue asks rather than hide a column and pin it.
+ * - **Two filters on one yes/no column in one request** ("rush handling and no rush handling"). They ask for no rows,
+ *   and GridCue asks one yes/no value of a column in a part: it keeps one of them.
+ * - **A date filter that no row can match beside the view's filters on its column.** GridCue asks for the rows to keep
+ *   rather than show an empty view.
  * - **A total other than a sum or an average.** GridCue reads "total" and "average" only. (The practice grids apply
  *   only those two.)
  */
@@ -169,7 +173,9 @@ export type Exclusion =
   | "count-before-change"
   | "count-without-sort"
   | "count-beside-empty-form"
-  | "pin-or-total-of-hidden";
+  | "pin-or-total-of-hidden"
+  | "yes-and-no"
+  | "empty-date-view";
 
 /**
  * A drawn filter in the form GridCue builds it, or why GridCue can't build it (see the module's comment). Sometimes a
@@ -336,6 +342,39 @@ const countExclusion = (start: ViewState, operations: readonly ViewOperation[], 
 export type GoldTally = Partial<Record<Exclusion | "candidates" | "requests", number>>;
 
 /**
+ * Whether some day can meet every filter `view` holds on a date column: GridCue asks rather than add a date filter
+ * that, with the view's other filters on its column, no row can match.
+ */
+const daysMeet = (filters: readonly FilterPredicate[]): boolean => {
+  let low: { day: string; strict: boolean } | undefined;
+  let high: { day: string; strict: boolean } | undefined;
+  const raise = (day: string, strict: boolean) => {
+    if (!low || day > low.day || (day === low.day && strict)) low = { day, strict };
+  };
+  const lower = (day: string, strict: boolean) => {
+    if (!high || day < high.day || (day === high.day && strict)) high = { day, strict };
+  };
+  let empty = false;
+  let filled = false;
+  for (const p of filters) {
+    const v = p.value;
+    if (p.operator === "isEmpty") empty = true;
+    else if (p.operator === "isNotEmpty") filled = true;
+    else if (p.operator === "between" && v && typeof v === "object" && !Array.isArray(v)) {
+      raise(String((v as { min: unknown }).min), false);
+      lower(String((v as { max: unknown }).max), false);
+    } else if (typeof v === "string") {
+      if (p.operator === "eq" || p.operator === "gte" || p.operator === "gt") raise(v, p.operator === "gt");
+      if (p.operator === "eq" || p.operator === "lte" || p.operator === "lt") lower(v, p.operator === "lt");
+    }
+  }
+  const ranged = low !== undefined || high !== undefined;
+  if (empty && (filled || ranged)) return false;
+  if (!low || !high) return true;
+  return low.day < high.day || (low.day === high.day && !low.strict && !high.strict);
+};
+
+/**
  * One gold request from `seed`, for the schema and capability set, or undefined when the seed draws nothing that
  * validates after a few tries (a very small schema, for example). The same seed gives the same request, byte for byte.
  * `kind` forces the kind; left out, a seed draws mostly operations, with some resets, refusals and non-requests.
@@ -472,6 +511,21 @@ export const goldFor = (
     );
     if (kept.some((id) => hidden.has(id))) {
       count("pin-or-total-of-hidden");
+      continue;
+    }
+    // GridCue asks one yes/no value of a column in a part, and "X and no X" asks for no rows.
+    const added = operations.flatMap((op) => (op.type === "filter.add" ? [op.predicate] : []));
+    const kindOf = (id: string) => schema.columns.find((c) => c.id === id)?.kind;
+    const yesNo = added.filter((p) => kindOf(p.columnId) === "boolean").map((p) => p.columnId);
+    if (new Set(yesNo).size < yesNo.length) {
+      count("yes-and-no");
+      continue;
+    }
+    // GridCue asks rather than add a date filter no row can match beside the view's others on its column.
+    const held = (all.filters?.children ?? []).flatMap((c) => (c.type === "predicate" ? [c] : []));
+    const dated = [...new Set(added.map((p) => p.columnId).filter((id) => kindOf(id) === "date" || kindOf(id) === "datetime"))];
+    if (dated.some((id) => !daysMeet(held.filter((p) => p.columnId === id)))) {
+      count("empty-date-view");
       continue;
     }
     // Every change must matter: leaving any one out must give a different view.

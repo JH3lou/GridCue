@@ -91,20 +91,21 @@ const chunksAreClean = (env: Env, columnId: string, chunks: readonly string[][])
  * Writes a filter's condition ("weight over 500", "state is rail") into the phrase. Returns false when it can't be
  * written so that GridCue reads the literal back.
  */
-const writeCondition = (p: Phrase, pred: FilterPredicate, mode: "with" | "where"): boolean => {
+const writeCondition = (p: Phrase, pred: FilterPredicate, mode: "with" | "where", fused = false): boolean => {
   const { dice, names } = p.env;
   const col = names.column(pred.columnId);
   const where = mode === "where";
   const op = pred.operator;
 
   // The empty forms GridCue reads: "no X" before the column, "X is empty" or "X is not blank" after it.
+  // GridCue reads an empty form, as a text form, after the column's own name only: never its entity word.
   if (op === "isEmpty" || op === "isNotEmpty") {
     if (!where && op === "isEmpty") {
       p.say("no ");
-      p.column(col.id);
+      p.column(col.id, undefined, true);
       return true;
     }
-    p.column(col.id);
+    p.column(col.id, undefined, true);
     p.say(` ${dice.pick(op === "isEmpty" ? ["is empty", "is blank", "is missing"] : ["is not empty", "is not blank", "isn't empty"])}`);
     return true;
   }
@@ -146,15 +147,16 @@ const writeCondition = (p: Phrase, pred: FilterPredicate, mode: "with" | "where"
     const written = timed ? dayOf(String(pred.value)) : amountText(col.kind, Number(pred.value), dice.below(8));
     if (written === undefined) return false;
     const gold = timed ? written : Number(pred.value);
-    // "500 or more", "2026-03-01 or later": a trailing comparison, for the two that have one.
-    if ((op === "gte" || op === "lte") && dice.chance(0.15)) {
+    // "500 or more", "2026-03-01 or later": a trailing comparison, for the two that have one. Beside another condition
+    // in its part, a comparison with "or" in it reads as either one.
+    if ((op === "gte" || op === "lte") && !fused && dice.chance(0.15)) {
       p.column(col.id);
       p.say(where ? " is " : " of ");
       p.literal(written, gold, "value");
       p.say(timed ? (op === "gte" ? " or later" : " or earlier") : op === "gte" ? " or more" : " or less");
       return true;
     }
-    const word = dice.pick(words);
+    const word = dice.pick(fused ? words.filter((w) => !/\bor\b/.test(w)) : words);
     p.column(col.id);
     p.say(where && !BARE_COMPARE.has(word) ? ` is ${word} ` : ` ${word} `);
     p.literal(written, gold, "value");
@@ -293,6 +295,9 @@ export const fusedFilters = (env: Env, ops: Array<{ op: Filter; index: number }>
   const buf = new Buf();
   const cols = ops.map(({ op }) => env.names.column(op.predicate.columnId));
   if (!ops.every(({ op }, i) => readsAfterWith(cols[i] as ColumnDescriptor, op.predicate))) return undefined;
+  // After an amount or a day, "and" and a yes/no column's name read as more of the comparison.
+  if (cols.some((c, i) => i > 0 && c.kind === "boolean" && (NUMERIC.has(cols[i - 1]?.kind ?? "") || TIMED.has(cols[i - 1]?.kind ?? ""))))
+    return undefined;
   const phrases = ops.map(({ index }) => new Phrase(env, index, buf));
   // With an "also", the first filter's phrase starts before it, so the cue lies in its phrase.
   if (env.keepsFilters) (phrases[0] as Phrase).begin();
@@ -301,9 +306,9 @@ export const fusedFilters = (env: Env, ops: Array<{ op: Filter; index: number }>
   const spans: GoldSpan[] = [];
   for (let i = 0; i < ops.length; i++) {
     const p = phrases[i] as Phrase;
-    if (i > 0) buf.text += env.dice.pick([" and ", " and ", ", "]);
+    if (i > 0) buf.text += " and ";
     if (i > 0 || !env.keepsFilters) p.begin();
-    if (!writeCondition(p, (ops[i] as { op: Filter }).op.predicate, "with")) return undefined;
+    if (!writeCondition(p, (ops[i] as { op: Filter }).op.predicate, "with", true)) return undefined;
     p.end();
     spans.push(p.span());
   }
@@ -382,6 +387,7 @@ const sortUnit = (env: Env, op: Sort, index: number, start: ViewState): Unit => 
     }
   };
   const explicit = (s: SortSpec) => s.direction === "desc" || dice.chance(0.85);
+  let verb = "sort";
   const items = (): void => {
     const uniform = written.length > 1 && written.every((s) => s.direction === (written[0] as SortSpec).direction);
     if (uniform && dice.chance(0.4)) {
@@ -393,6 +399,7 @@ const sortUnit = (env: Env, op: Sort, index: number, start: ViewState): Unit => 
       );
       return;
     }
+    // A part's sort has one direction, said once: GridCue places a direction word only once in a part.
     if (written.length === 2 && !addedOnly && dice.chance(0.25)) {
       // The inner level first, with wording that may put it inside the outer: "sort by weight within carrier".
       const [outer, inner] = written as [SortSpec, SortSpec];
@@ -400,19 +407,22 @@ const sortUnit = (env: Env, op: Sort, index: number, start: ViewState): Unit => 
       p.say(" ");
       p.cue(dice.pick(["within", "inside", "in each", "for each", "per"]), "reversal");
       p.say(" ");
-      item(outer, explicit(outer))();
+      item(outer, false)();
       return;
     }
-    if (written.length > 1 && dice.chance(0.06)) {
+    // "Then by" parts, only smallest first and with no direction word. A span records one direction word, so a "then
+    // by" part's own word ("then by cargo Z to A") has no label, and GridCue asks for that part's direction when it
+    // doesn't read the word itself. "Rank" doesn't take "then by" (GridCue continues only "sort", "order" and "group").
+    if (written.length > 1 && verb !== "rank" && written.every((s) => s.direction === "asc") && dice.chance(0.06)) {
       written.forEach((s, i) => {
         if (i > 0) p.say(", then by ");
-        item(s, explicit(s))();
+        item(s, false)();
       });
       return;
     }
-    p.list(written.map((s) => item(s, explicit(s))));
+    p.list(written.map((s, i) => item(s, i === 0 && explicit(s))));
   };
-  const verb = dice.pick(["sort", "sort", "sort", "order", "rank"]);
+  verb = dice.pick(["sort", "sort", "sort", "order", "rank"]);
   const nounFrame = dice.chance(0.3);
   if (adding) {
     const form = dice.weighted([
@@ -713,7 +723,7 @@ export const pinUnit = (
   const hidden = new Set(show?.columnIds ?? []);
   const ids = op.columnIds;
   // The hidden columns come last, so the pin's words and the show's don't overlap.
-  if (ids.findIndex((id) => hidden.has(id)) !== ids.length - hidden.size) return undefined;
+  if (hidden.size > 0 && !ids.slice(ids.length - hidden.size).every((id) => hidden.has(id))) return undefined;
   const named = needsColumnWord(env, ids) || dice.chance(0.25);
   const noun = ids.length === 1 ? " column" : " columns";
   const names = () => {
@@ -810,6 +820,7 @@ const densityUnit = (env: Env, op: Extract<ViewOperation, { type: "density.set" 
   return { text: p.text, spans: [p.span()], whole: true };
 };
 
+/** A reset, read whole: "reset to default please" asks which of the view's parts to clear. */
 const resetUnit = (env: Env, index: number): Unit => {
   const { dice } = env;
   const p = new Phrase(env, index);
@@ -827,7 +838,7 @@ const resetUnit = (env: Env, index: number): Unit => {
     "reset",
   );
   p.end();
-  return { text: p.text, spans: [p.span()] };
+  return { text: p.text, spans: [p.span()], whole: true };
 };
 
 const filterClearUnit = (env: Env, index: number): Unit => {
