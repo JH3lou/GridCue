@@ -11,7 +11,7 @@ export const crm: Family = {
     col("customer_name", "Customer name", "string", ["client", "buyer"], "The organisation that would buy.", { entity: "customer" }),
     col("seller_name", "Seller", "string", ["closer", "sales lead"], "The salesperson working it.", { entity: "seller" }),
     col("partner_name", "Partner", "string", ["reseller", "channel partner"], "The reseller involved, if any.", { entity: "partner" }),
-    col("stage", "Stage", "enum", ["pipeline stage", "phase"], "Where the opportunity is in the sales process.", {
+    col("stage", "Stage", "enum", ["deal phase", "phase"], "Where the opportunity is in the sales process.", {
       enumValues: [
         val("Prospecting"),
         val("Qualified", "vetted"),
@@ -67,7 +67,7 @@ export const crm: Family = {
         val("Training pack", "onboarding course"),
       ],
     }),
-    col("forecast_bucket", "Forecast bucket", "enum", ["forecast call", "commit level"], "How finance counts it.", {
+    col("forecast_bucket", "Forecast bucket", "enum", ["forecast call", "finance tier"], "How finance counts it.", {
       enumValues: [val("Commit", "locked in"), val("Best case", "upside"), val("Pipeline"), val("Omitted", "left out")],
       valueGroups: [group("Likely", ["Commit", "Best case"], "probable")],
     }),
@@ -75,7 +75,7 @@ export const crm: Family = {
     col("contract_term_months", "Contract term", "number", ["term length", "months committed"], "Length of the contract in months."),
     col("days_in_stage", "Days in stage", "number", ["stage age", "dwell time"], "Days since it entered its stage."),
     col("activities_logged", "Activities logged", "number", ["touches", "interactions"], "Calls and meetings logged against it."),
-    col("quote_sent_at", "Quote sent at", "datetime", ["proposal sent", "quote time"], "When the quote went out."),
+    col("quote_sent_at", "Quote sent at", "datetime", ["quote issued", "quote time"], "When the quote went out."),
     col("is_renewal", "Renewal", "boolean", ["repeat deal", "re-up"], "True when it renews an existing contract."),
     col("has_rival", "Competitor involved", "boolean", ["rival present", "contested"], "True when a competitor is bidding."),
     col(
@@ -85,7 +85,7 @@ export const crm: Family = {
       ["needs counsel", "redlines pending"],
       "True when the contract needs legal review.",
     ),
-    col("loss_reason", "Loss reason", "string", ["why lost", "closed-lost note"], "Free text on why a deal was lost."),
+    col("loss_reason", "Loss reason", "string", ["loss explanation", "defeat note"], "Free text on why a deal was lost."),
     col("next_step", "Next step", "string", ["action item", "planned action"], "Free text on what happens next."),
     col("contact_email", "Contact email", "string", ["email address", "mailbox"], "The buyer's email.", { restricted: true }),
     col("contact_phone", "Contact phone", "string", ["phone number", "mobile"], "The buyer's phone number.", { restricted: true }),

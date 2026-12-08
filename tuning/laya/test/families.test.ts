@@ -77,6 +77,22 @@ describe("schema families", () => {
         expect([...seen].filter(([, n]) => n > 1).map(([name]) => name)).toEqual([]);
       });
 
+      it("names no column with words that are a value's name: GridCue would read the value inside the column's name", () => {
+        const words = (text: string) => (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join(" ");
+        const values = family.pool.flatMap((c) => [
+          ...(c.enumValues ?? []).flatMap((v) => [v.label, ...(v.aliases ?? [])]),
+          ...(c.valueGroups ?? []).flatMap((g) => [g.label, ...(g.aliases ?? [])]),
+        ]);
+        const clashes = family.pool.flatMap((c) =>
+          [c.label, ...c.aliases].flatMap((name) =>
+            values
+              .filter((value) => ` ${words(name)} `.includes(` ${words(value)} `))
+              .map((value) => `${c.id}: “${name}” holds “${value}”`),
+          ),
+        );
+        expect(clashes).toEqual([]);
+      });
+
       it("shares no label, alias, enum value, group, row noun or entity with the wealth or ledger fixtures", () => {
         const fixtures = new Set([...namesOfSchema(wealthSchema), ...namesOfSchema(ledgerSchema)].map(lower));
         expect(namesOfFamily(family, true).filter((name) => fixtures.has(lower(name)))).toEqual([]);
