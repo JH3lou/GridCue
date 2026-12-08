@@ -9,7 +9,7 @@ import {
   QUESTION_TYPES,
   tallyUnlabelled,
 } from "../src/labeller";
-import { practiceCases } from "../src/practice";
+import { devCases } from "../src/splits";
 import { DRAWN, notRequestGold, operationsGold, rendered, span, unsupportedGold } from "./fixture";
 
 /** The labels of a case, by question ID. */
@@ -272,7 +272,7 @@ describe("labels", () => {
 });
 
 describe("labelling generated cases", () => {
-  const cases = practiceCases(60);
+  const cases = devCases(60);
 
   it("gives every question a label of its form, or a null with a known reason, as plain JSON", async () => {
     const labelled: LabelledCase[] = [];

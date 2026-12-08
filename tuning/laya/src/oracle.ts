@@ -135,6 +135,40 @@ export const summarize = (results: readonly OracleResult[]): OracleSummary => {
   };
 };
 
+/** The key a miss is grouped under: its cause class and what in particular, as `summarize` groups them. */
+const missKey = (r: OracleResult): string => {
+  const parts = (r.why ?? "").split(": ");
+  return `${r.cause} | ${parts[0] === "unread-words" ? `${parts[0]}: ${parts[1] ?? ""}` : (parts[0] ?? "")}`;
+};
+
+/**
+ * The misses as Markdown, for a grammar's authors: the numbers by gold kind, then each cause class with its count,
+ * its verdicts, and up to five examples, each with its Utterance, gold and plan. Only the run's own cases appear.
+ */
+export const causeReport = (results: readonly OracleResult[], title: string): string => {
+  const summary = summarize(results);
+  const lines = [`# ${title}`, "", "| Gold kind | Cases | Verdicts |", "| --- | ---: | --- |"];
+  for (const [kind, verdicts] of Object.entries(summary.verdicts)) {
+    const n = Object.values(verdicts).reduce((a, b) => a + (b ?? 0), 0);
+    lines.push(
+      `| ${kind} | ${n} | ${Object.entries(verdicts)
+        .map(([v, c]) => `${v} ${c}`)
+        .join(", ")} |`,
+    );
+  }
+  lines.push("", `Exact on ready gold: ${(summary.exactShare * 100).toFixed(1)}%. Unsafe: ${summary.unsafe}.`, "");
+  const groups = new Map<string, OracleResult[]>();
+  for (const r of results.filter((x) => x.cause)) groups.set(missKey(r), [...(groups.get(missKey(r)) ?? []), r]);
+  lines.push("## Misses by cause", "");
+  for (const [key, misses] of [...groups].sort((a, b) => b[1].length - a[1].length)) {
+    const verdicts = new Map<string, number>();
+    for (const m of misses) verdicts.set(m.verdict, (verdicts.get(m.verdict) ?? 0) + 1);
+    lines.push(`### ${key}: ${misses.length}`, "", `Verdicts: ${[...verdicts].map(([v, n]) => `${v} ${n}`).join(", ")}.`, "");
+    for (const m of misses.slice(0, 5)) lines.push("```", describeMiss(m), "```", "");
+  }
+  return `${lines.join("\n")}\n`;
+};
+
 /** A miss as a few lines: its verdict and cause, the Utterance, the starting view, the gold and the plan. */
 export const describeMiss = (r: OracleResult): string => {
   const gold =

@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { LabelledQuestion } from "../src/labeller";
 import { describeMiss, type OracleResult, type OracleSummary, oracleAnswer, runOracle, summarize } from "../src/oracle";
-import { practiceCases } from "../src/practice";
+import { devCases } from "../src/splits";
 import { DRAWN, operationsGold, rendered, span } from "./fixture";
 
 const question = (over: Partial<LabelledQuestion>): LabelledQuestion => ({
@@ -73,7 +73,7 @@ describe("the oracle check on 200 cases", () => {
 
   beforeAll(async () => {
     results = [];
-    for (const c of practiceCases(200)) results.push(await runOracle(c.gold, c.rendered, c.drawn));
+    for (const c of devCases(200)) results.push(await runOracle(c.gold, c.rendered, c.drawn));
     summary = summarize(results);
   }, 120_000);
 
