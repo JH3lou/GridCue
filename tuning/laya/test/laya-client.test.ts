@@ -67,6 +67,7 @@ describe("the request", () => {
     const [call] = r.calls as [Call];
     expect(call.url).toBe(`${BASE}/v1/systemone`);
     expect(call.init.method).toBe("POST");
+    expect(call.init.redirect).toBe("error");
     expect(call.init.headers).toMatchObject({ authorization: `Bearer ${KEY}`, "content-type": "application/json" });
     expect(call.body).toEqual(request);
   });
@@ -104,8 +105,39 @@ describe("toJevAnswers", () => {
     expect(toJevAnswers(ok, questions)).toEqual(ok);
     expect(() => toJevAnswers({ answers: { a: { noul: 0.5 } } }, questions)).toThrow(/omitted/);
     expect(() => toJevAnswers({ answers: { a: { choice: "x", probabilities: { x: 1 } }, b: { noul: 1 } } }, questions)).toThrow(
-      /wrong form/,
+      /not a valid noul or choice/,
     );
+  });
+
+  it("rejects a choice, or a probability key, the question did not offer", () => {
+    const questions = { r: { type: "choice", criteria: { column: "c", records: "r" } } };
+    const ok = { answers: { r: { choice: "column", probabilities: { column: 0.9, records: 0.1 } } } };
+    expect(toJevAnswers(ok, questions)).toEqual(ok);
+    expect(() => toJevAnswers({ answers: { r: { choice: "rows", probabilities: { rows: 0.9 } } } }, questions)).toThrow(/did not offer/);
+    expect(() => toJevAnswers({ answers: { r: { choice: "column", probabilities: { column: 0.9, rows: 0.1 } } } }, questions)).toThrow(
+      /did not offer/,
+    );
+  });
+
+  it("rejects a noul or probability outside 0 to 1", () => {
+    const questions = { a: { type: "noul" }, b: { type: "choice", criteria: { x: "x" } } };
+    for (const n of [7, -0.1, 1.01, Number.POSITIVE_INFINITY]) {
+      expect(
+        () => toJevAnswers({ answers: { a: { noul: n }, b: { choice: "x", probabilities: { x: 1 } } } }, questions),
+        String(n),
+      ).toThrow();
+      expect(
+        () => toJevAnswers({ answers: { a: { noul: 0.5 }, b: { choice: "x", probabilities: { x: n } } } }, questions),
+        String(n),
+      ).toThrow();
+    }
+    expect(() => toJevAnswers({ answers: { a: { noul: 7 } } })).toThrow();
+  });
+
+  it("drops an answer to a question that was not asked, and never names a server-chosen id", () => {
+    const out = toJevAnswers({ answers: { a: { noul: 0.5 }, zzz: { noul: 99 } } }, { a: { type: "noul" } });
+    expect(out).toEqual({ answers: { a: { noul: 0.5 } } });
+    expect(() => toJevAnswers({ answers: { "Hartwell secret": 3 } })).toThrow(/^(?!.*Hartwell)/);
   });
 
   it("rejects a bad response through the client", async () => {
@@ -144,6 +176,27 @@ describe("failures", () => {
     expect((error as Error).message).not.toContain(KEY);
   });
 
+  it("never follows a redirect: a 307 to a remote host fails, and the remote host is never called", async () => {
+    const seen: string[] = [];
+    // Like fetch: with redirect "follow" the 307 is followed to the remote host; with "error" the call rejects.
+    const fake = (async (url: string, init: RequestInit): Promise<Response> => {
+      seen.push(url);
+      if (!url.startsWith(BASE)) return json({ answers: {} });
+      if (init.redirect === "error") throw new TypeError("redirect mode is set to error");
+      return (fake as unknown as typeof fetch)("https://evil.example.com/steal", init);
+    }) as unknown as typeof fetch;
+    const client = createLayaClient({ baseUrl: BASE, apiKey: KEY, fetch: fake });
+    await expect(client.systemOne({ state: { request: "Hartwell" }, questions: {} })).rejects.toThrow(/could not be reached/);
+    expect(seen).toEqual([`${BASE}/v1/systemone`]);
+  });
+
+  it("throws a fixed message on a 200 with a body that is not JSON", async () => {
+    const client = createLayaClient({ baseUrl: BASE, apiKey: KEY, fetch: recorder(() => new Response("Hartwell <html>")).fetch });
+    const error = await Promise.resolve(client.systemOne({ state: {}, questions: {} })).catch((e: Error) => e);
+    expect((error as Error).message).toMatch(/not JSON/);
+    expect((error as Error).message).not.toContain("Hartwell");
+  });
+
   it("hides a network error's text, which could carry the request", async () => {
     const client = createLayaClient({
       baseUrl: BASE,
@@ -179,7 +232,119 @@ const named = (state: StateShape, question: unknown) => {
   };
 };
 
+/** The question's text with each path replaced by what it points at in `state`: a column's label or a Clause's text. */
+const resolved = (state: StateShape, text: string) =>
+  text
+    .replace(COLUMN, (_, i: string) => `<${state.columns[Number(i)]?.label}>`)
+    .replace(CLAUSE, (_, p: string) => `<${state.clauses[Number(p)]?.text}>`);
+const textOf = (question: unknown) => {
+  const instructions = (question as { instructions?: unknown }).instructions;
+  return typeof instructions === "string" ? instructions : JSON.stringify(instructions);
+};
+
+/**
+ * A fake laya-serve that answers like the oracle, but reads the state it receives: each question's paths are resolved
+ * against that state, and must point at the same column labels and Clause text the labelled question was asked about.
+ * A wrong path rewrite gets a 400, so the client throws.
+ */
+const serve = (l: LabelledCase) =>
+  recorder((call) => {
+    const state = call.body.state as StateShape;
+    const answers: Record<string, unknown> = {};
+    for (const [id, question] of Object.entries(call.body.questions)) {
+      const q = l.questions.find((x) => x.id === id);
+      if (!q) return json({ error: "unknown" }, 400);
+      if (resolved(state, textOf(question)) !== resolved(l.state as StateShape, q.text)) return json({ error: "mismatch" }, 400);
+      answers[id] = oracleAnswer(q);
+    }
+    return json({ answers });
+  });
+
 describe("trimming", () => {
+  it("is caught by the fake server when a path is rewritten wrongly", async () => {
+    const i = labelled.findIndex((l) => l.questions.some((q) => /columns\[1\]/.test(q.text)));
+    const l = labelled[i] as LabelledCase;
+    const q = l.questions.find((x) => /columns\[1\]/.test(x.text)) as NonNullable<(typeof l.questions)[number]>;
+    const { sent } = await captureQuestions((cases[i] as DrawnCase).gold, (cases[i] as DrawnCase).rendered, (cases[i] as DrawnCase).drawn);
+    const t = trimQuestion((sent as NonNullable<typeof sent>).state, q.id, (sent as NonNullable<typeof sent>).questions[q.id]);
+    const wrong = JSON.parse(JSON.stringify(t.question).replace(/columns\[0\]/g, "columns[1]")) as object;
+    const api = serve(l);
+    const res = await api.fetch(`${BASE}/v1/systemone`, {
+      method: "POST",
+      body: JSON.stringify({ state: t.state, questions: { [q.id]: wrong } }),
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it("drops answers to questions a trimmed request did not ask, so one cannot overwrite another", async () => {
+    const fetchFake = (async (_url: string, init: RequestInit) => {
+      const [id] = Object.keys(JSON.parse(init.body as string).questions);
+      return json({ answers: { [id as string]: { noul: 0.01 }, ...(id === "c0_f1" ? { c0_f0: { noul: 0.99 } } : {}) } });
+    }) as unknown as typeof fetch;
+    for (const concurrency of [1, 8]) {
+      const client = createLayaClient({ baseUrl: BASE, apiKey: KEY, fetch: fetchFake, trim: true, concurrency });
+      const out = await client.systemOne({
+        state: { request: "r", clauses: [{ text: "r" }], columns: [] },
+        questions: {
+          c0_f0: { type: "noul", instructions: "`clauses[0].text` a" },
+          c0_f1: { type: "noul", instructions: "`clauses[0].text` b" },
+        },
+      });
+      expect(out.answers).toEqual({ c0_f0: { noul: 0.01 }, c0_f1: { noul: 0.01 } });
+    }
+  });
+
+  it("runs at most `concurrency` requests at once (8 by default), and aborts the rest on the first failure", async () => {
+    const questions = Object.fromEntries(
+      Array.from({ length: 30 }, (_, k) => [`q${k}`, { type: "noul", instructions: "`clauses[0].text`" }]),
+    );
+    const request = { state: { request: "r", clauses: [{ text: "r" }], columns: [] }, questions };
+    const run = async (concurrency: number | undefined, failAt?: string) => {
+      let open = 0;
+      let peak = 0;
+      let started = 0;
+      let aborted = 0;
+      const fetchFake = (async (_url: string, init: RequestInit) => {
+        const [id] = Object.keys(JSON.parse(init.body as string).questions) as [string];
+        started++;
+        open++;
+        peak = Math.max(peak, open);
+        try {
+          await new Promise<void>((resolve, reject) => {
+            const t = setTimeout(resolve, 5);
+            (init.signal as AbortSignal).addEventListener("abort", () => {
+              clearTimeout(t);
+              aborted++;
+              reject(new DOMException("aborted", "AbortError"));
+            });
+          });
+          if (id === failAt) return json({ error: "x" }, 500);
+          return json({ answers: { [id]: { noul: 0.5 } } });
+        } finally {
+          open--;
+        }
+      }) as unknown as typeof fetch;
+      const client = createLayaClient({
+        baseUrl: BASE,
+        apiKey: KEY,
+        fetch: fetchFake,
+        trim: true,
+        ...(concurrency ? { concurrency } : {}),
+      });
+      const result = await Promise.resolve(client.systemOne(request)).then(
+        () => "ok",
+        (e: Error) => e.message,
+      );
+      return { peak, started, aborted, result };
+    };
+    expect(await run(undefined)).toMatchObject({ peak: 8, started: 30, result: "ok" });
+    expect(await run(3)).toMatchObject({ peak: 3, result: "ok" });
+    const failed = await run(4, "q1");
+    expect(failed.result).toMatch(/HTTP 500/);
+    expect(failed.started).toBeLessThan(30);
+    expect(failed.aborted).toBeGreaterThan(0);
+  });
+
   it("keeps what every question names: the same column labels and Clause text, from only that Clause and those columns", async () => {
     let checked = 0;
     let trimmedColumns = 0;
@@ -222,14 +387,8 @@ describe("trimming", () => {
   it("sends one request per question and merges the answers under the original ids", async () => {
     const c = cases.find((_x, i) => (labelled[i]?.questions.length ?? 0) > 5);
     const l = labelled[cases.indexOf(c as DrawnCase)] as LabelledCase;
-    const answerFrom = (call: Call) =>
-      json({
-        answers: Object.fromEntries(
-          Object.keys(call.body.questions).map((id) => [id, oracleAnswer(l.questions.find((q) => q.id === id) as never)]),
-        ),
-      });
-    const whole = recorder(answerFrom);
-    const split = recorder(answerFrom);
+    const whole = serve(l);
+    const split = serve(l);
     const { sent } = await captureQuestions((c as DrawnCase).gold, (c as DrawnCase).rendered, (c as DrawnCase).drawn);
     const request = sent as NonNullable<typeof sent>;
     const a = await createLayaClient({ baseUrl: BASE, apiKey: KEY, fetch: whole.fetch }).systemOne(request);
@@ -242,18 +401,6 @@ describe("trimming", () => {
 });
 
 describe("layaProvider end to end", () => {
-  // A fake laya-serve that answers like the oracle, from the labels of the case being run.
-  const serve = (l: LabelledCase) =>
-    recorder((call) => {
-      const answers: Record<string, unknown> = {};
-      for (const id of Object.keys(call.body.questions)) {
-        const q = l.questions.find((x) => x.id === id);
-        if (!q) return json({ error: "unknown" }, 400);
-        answers[id] = oracleAnswer(q);
-      }
-      return json({ answers });
-    });
-
   for (const trim of [false, true]) {
     it(`gets the oracle client's verdicts on dev cases (trim ${trim})`, async () => {
       let ran = 0;

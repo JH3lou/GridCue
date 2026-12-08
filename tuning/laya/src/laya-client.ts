@@ -5,8 +5,8 @@ import type { JevClient } from "gridcue/server";
  * and returns answers in the shape `jev.ts` reads, so `createJevProvider({ client })` runs Laya unchanged.
  *
  * It only ever talks to the machine it runs on: `laya-serve` binds `0.0.0.0` by default and has no auth unless
- * `LAYA_API_KEY` is set, so a remote address is refused at creation. The caller reads the key from the environment and
- * passes it in; this file never reads one from disk and never logs it.
+ * `LAYA_API_KEY` is set, so a remote address is refused at creation, and a redirect is never followed. The caller reads
+ * the key from the environment and passes it in; this file never reads one from disk and never logs it.
  */
 
 type Request = Parameters<JevClient["systemOne"]>[0];
@@ -24,9 +24,12 @@ export interface LayaClientOptions {
    * default: the spike turns it on only if questions overflow Laya's context.
    */
   trim?: boolean;
+  /** Trimmed requests in flight at once. Default 8. */
+  concurrency?: number;
 }
 
-const LOOPBACK = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
+// WHATWG `URL.hostname` keeps the brackets on an IPv6 address.
+const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
 /** The base URL without a trailing slash, or an error when it is not plain http(s) on a loopback host. */
 const checkBaseUrl = (baseUrl: string): string => {
@@ -43,37 +46,42 @@ const checkBaseUrl = (baseUrl: string): string => {
 };
 
 const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
+const inUnit = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x) && x >= 0 && x <= 1;
 
 /**
  * The one place `laya-serve`'s response is mapped. ASSUMPTION, unverified until Run A confirms it: the body is Jev's
  * own, `{ answers: { [questionId]: { noul: number } | { choice: string, probabilities: { [option]: number } } } }`.
- * Unknown fields are dropped; a missing answer, or a field of the wrong type, throws. `questions`, when given, also
- * checks that each asked id is answered and that the answer's form matches the question's `type`.
+ * Unknown fields are dropped. A missing answer, a field of the wrong type, or a number outside 0 to 1 throws.
+ *
+ * `questions`, when given, are the questions asked: only their answers are read (an answer to an unasked id is dropped),
+ * each must be in the form of its question's `type`, and a choice, with every key of its `probabilities`, must be one of
+ * the question's `criteria` options. Messages never carry a server-chosen id or value.
  */
 export const toJevAnswers = (raw: unknown, questions?: Record<string, unknown>): { answers: Answers } => {
   if (!isRecord(raw) || !isRecord(raw.answers)) throw new Error("laya-serve returned no `answers` object.");
+  const wanted = questions ? Object.keys(questions) : Object.keys(raw.answers);
   const answers: Answers = {};
-  for (const [id, a] of Object.entries(raw.answers)) {
-    if (!isRecord(a)) throw new Error(`laya-serve answer "${id}" is not an object.`);
-    if (typeof a.noul === "number" && Number.isFinite(a.noul)) {
+  for (const id of wanted) {
+    const a = raw.answers[id];
+    if (a === undefined) throw new Error(`laya-serve omitted the answer to "${questions ? id : "a question"}".`);
+    if (!isRecord(a)) throw new Error("laya-serve returned an answer that is not an object.");
+    const question = questions?.[id];
+    const form = isRecord(question) ? question.type : undefined;
+    if (form !== "choice" && inUnit(a.noul)) {
       answers[id] = { noul: a.noul };
-    } else if (typeof a.choice === "string" && isRecord(a.probabilities)) {
+    } else if (form !== "noul" && typeof a.choice === "string" && isRecord(a.probabilities)) {
+      const options = isRecord(question) && isRecord(question.criteria) ? Object.keys(question.criteria) : undefined;
+      if (options && !options.includes(a.choice)) throw new Error("laya-serve chose an option the question did not offer.");
       const probabilities: Record<string, number> = {};
       for (const [option, p] of Object.entries(a.probabilities)) {
-        if (typeof p !== "number" || !Number.isFinite(p)) throw new Error(`laya-serve answer "${id}" has a non-numeric probability.`);
+        if (options && !options.includes(option))
+          throw new Error("laya-serve gave a probability for an option the question did not offer.");
+        if (!inUnit(p)) throw new Error("laya-serve returned a probability that is not a number from 0 to 1.");
         probabilities[option] = p;
       }
       answers[id] = { choice: a.choice, probabilities };
     } else {
-      throw new Error(`laya-serve answer "${id}" is neither a noul number nor a choice with probabilities.`);
-    }
-  }
-  for (const [id, question] of Object.entries(questions ?? {})) {
-    const answer = answers[id] as { noul?: number; choice?: string } | undefined;
-    if (!answer) throw new Error(`laya-serve omitted the answer to "${id}".`);
-    const form = isRecord(question) ? question.type : undefined;
-    if ((form === "noul" && typeof answer.noul !== "number") || (form === "choice" && typeof answer.choice !== "string")) {
-      throw new Error(`laya-serve answered "${id}" in the wrong form.`);
+      throw new Error("laya-serve returned an answer that is not a valid noul or choice for its question.");
     }
   }
   return { answers };
@@ -133,6 +141,7 @@ export const createLayaClient = (options: LayaClientOptions): JevClient => {
   if (!options.apiKey) throw new Error("The Laya client needs an API key.");
   const send = options.fetch ?? fetch;
   const url = `${base}/v1/systemone`;
+  const width = Math.max(1, Math.floor(options.concurrency ?? 8));
 
   const post = async (body: Request, signal?: AbortSignal): Promise<{ answers: Answers }> => {
     signal?.throwIfAborted();
@@ -142,6 +151,8 @@ export const createLayaClient = (options: LayaClientOptions): JevClient => {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${options.apiKey}` },
         body: JSON.stringify(body),
+        // A redirect would resend the Utterance and labels to wherever it points.
+        redirect: "error",
         ...(signal ? { signal } : {}),
       });
     } catch (error) {
@@ -150,19 +161,47 @@ export const createLayaClient = (options: LayaClientOptions): JevClient => {
     }
     // The body can echo the Utterance, so an error carries the status only.
     if (!response.ok) throw new Error(`laya-serve answered HTTP ${response.status}.`);
-    return toJevAnswers(await response.json(), body.questions);
+    let raw: unknown;
+    try {
+      raw = await response.json();
+    } catch {
+      throw new Error("laya-serve returned a body that is not JSON.");
+    }
+    return toJevAnswers(raw, body.questions);
   };
 
   return {
     async systemOne(request, { signal } = {}) {
       if (!options.trim) return post(request, signal);
-      const parts = await Promise.all(
-        Object.entries(request.questions).map(async ([id, question]) => {
-          const t = trimQuestion(request.state, id, question);
-          return post({ ...request, state: t.state, questions: { [id]: t.question } }, signal);
-        }),
-      );
-      return { answers: Object.assign({}, ...parts.map((p) => p.answers)) as Answers };
+      // The first failure aborts the requests still in flight and stops new ones.
+      const stop = new AbortController();
+      const chain = () => stop.abort(signal?.reason);
+      signal?.addEventListener("abort", chain, { once: true });
+      if (signal?.aborted) chain();
+      const entries = Object.entries(request.questions);
+      const answers: Answers = {};
+      let next = 0;
+      let failure: { error: unknown } | undefined;
+      const worker = async () => {
+        while (!failure && next < entries.length) {
+          const [id, question] = entries[next++] as [string, unknown];
+          try {
+            const t = trimQuestion(request.state, id, question);
+            const part = await post({ ...request, state: t.state, questions: { [id]: t.question } }, stop.signal);
+            Object.assign(answers, part.answers);
+          } catch (error) {
+            failure ??= { error };
+            stop.abort();
+          }
+        }
+      };
+      try {
+        await Promise.all(Array.from({ length: Math.min(width, entries.length) }, worker));
+      } finally {
+        signal?.removeEventListener("abort", chain);
+      }
+      if (failure) throw failure.error;
+      return { answers };
     },
   };
 };
