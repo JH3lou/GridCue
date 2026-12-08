@@ -145,8 +145,8 @@ No model assigns a label (Q15).
 The renderer records which span of the Utterance carries each piece of gold.
 
 **Cases.**
-- Each request becomes an `EvalCase` (`evals/run.ts`), with its schema, starting view, capabilities and gold `expect`, so `runCase` and `judge` judge it exactly as they judge today's sets.
-- Generated schemas are passed to `runCase` as data. They are not added as named fixtures.
+- Each request becomes a case in the `EvalCase` shape (`evals/run.ts`), with its starting view, capabilities and gold `expect`, so `judge` judges it exactly as it judges today's sets.
+- `runCase` only takes the named fixture schemas, so generated schemas are not added as fixtures. A small runner in `tuning/laya` builds the adapter and Controller from a schema given as data, the way `runCase` does, and calls `judge`.
 
 **The labeller.**
 1. It builds each case's request with GridCue's own code, the same way `evals/payloads.ts` does.

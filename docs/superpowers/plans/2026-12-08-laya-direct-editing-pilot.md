@@ -128,7 +128,7 @@ Spec 4 and 5.2.
 ### Task 1.9: Oracle check (Opus)
 **Files:** `tuning/laya/src/oracle.ts`, `tuning/laya/test/oracle.test.ts`.
 - [ ] An oracle `JevClient` answers each labelled question at p = 0.99 for the gold side and 0.01 for the other. Unlabelled questions get their most cautious answer: `none`, or 0.01.
-- [ ] Runs every dev case through `runCase` and `judge`.
+- [ ] Runs every dev case through the tuning runner (spec 5.2), which builds the adapter and Controller the way `runCase` does, and through `judge`.
 - [ ] The bar is 0 `unsafe` and at least 95% `exact` on ready cases. Every miss is listed with its cause.
 - [ ] A 200-case version runs in `pnpm check`. The full dev split runs locally.
 - [ ] The lead hands the owner 100 random labels to spot-check. 0 may be wrong.
