@@ -159,23 +159,24 @@ const assemble = (env: Env, units: Unit[], gold: GoldRequest): Rendered => {
     for (const span of unit.spans) spans.push(shiftSpan(span, at));
   });
   // A form GridCue reads only whole takes no "please" or question mark after it.
-  const ending = units.at(-1)?.whole
-    ? dice.weighted([
-        ["", 60],
-        [".", 40],
-      ] as const)
-    : lead === "can you " || lead === "could you "
+  const ending =
+    units.at(-1)?.whole || units.at(-1)?.plainEnding
       ? dice.weighted([
-          ["?", 60],
-          ["", 25],
-          [".", 15],
+          ["", 60],
+          [".", 40],
         ] as const)
-      : dice.weighted([
-          ["", 55],
-          [".", 38],
-          ["!", 2],
-          [" please", 5],
-        ] as const);
+      : lead === "can you " || lead === "could you "
+        ? dice.weighted([
+            ["?", 60],
+            ["", 25],
+            [".", 15],
+          ] as const)
+        : dice.weighted([
+            ["", 55],
+            [".", 38],
+            ["!", 2],
+            [" please", 5],
+          ] as const);
   text += ending;
   if (sentenceCase) text = text.replace(/^[a-z]/, (c) => c.toUpperCase()).replace(/\. ([a-z])/g, (_m, c: string) => `. ${c.toUpperCase()}`);
   const ordered =

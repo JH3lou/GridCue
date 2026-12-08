@@ -29,8 +29,11 @@ import type { CapabilitySet, DrawnSchema, NamingStyle, ViewAdapter } from "./sch
  *   "show only these columns".
  * - **`neq` on an amount or a text column.** GridCue builds no filter from "not equal to" an amount or "isn't" quoted
  *   text, and asks.
- * - **`neq` on a value column.** With "is one of" allowed, GridCue builds every exclusion ("except X", "isn't X") as "is
- *   one of" the other values. Only a Host that disallows "in" gets `neq`, and no capability set here does.
+ * - **`neq` on a value or yes/no column.** "Isn't X" keeps X, a wrong view (suspected bug 1 in
+ *   `test/suspected-core-bugs.test.ts`), and GridCue builds `neq` on a value column only for a Host that disallows "in",
+ *   which no capability set here does. "Except X" is read exactly, as "is one of" the other values: the gold draws
+ *   that `in`, and grammar A writes it with "except" when it leaves out one or two values. A yes/no column takes only
+ *   "is" (`eq`).
  * - **An empty or filled-in form on an amount column.** GridCue asks "is empty or zero?" and wants an amount instead.
  * - **A list of quoted texts.** GridCue reads "or" between quoted texts as a part cut off, and asks.
  * - **A sort whose named levels mix directions.** GridCue gives the levels one request names one direction, in one part
@@ -148,6 +151,18 @@ const WHOLE_GROUP = 0.3;
  * drawn as before, so every other kind scales down evenly.
  */
 const VALUE_FILTER = 0.2;
+/**
+ * How often a request shows or hides a column that names another record (an entity: "Seller"). A User often names such
+ * a column by the record ("hide sellers"), which may mean the column or the records: that is what the `reading`
+ * question asks. ("Sort by sellers" is a column slot, never asked about.) The generated views draw these columns
+ * rarely. Drawn like a value filter: the other kinds scale down evenly.
+ */
+const ENTITY_CHANGE = 0.15;
+/**
+ * How often a request filters an amount or a day: the condition's number or date is what the `lit` question asks
+ * about. Drawn like a value filter.
+ */
+const LITERAL_FILTER = 0.1;
 
 /** A request's change: one operation, or the ones GridCue builds together for one ask ("show only a and b"). */
 type Change = ViewOperation[];
@@ -247,6 +262,49 @@ const valueFilterOf = (schema: ViewSchema, random: () => number): Change | undef
         ? { id: "fv", type: "predicate", columnId: column.id, operator: "eq", value: pickValue() }
         : { id: "fv", type: "predicate", columnId: column.id, operator: "in", value: [pickValue(), pickValue()] };
   const tidy = tidyFilter({ type: "filter.add", combineWith: "and", predicate }, schema, random);
+  return typeof tidy === "string" ? undefined : [tidy];
+};
+
+/** A show or hide of one entity column, where the grid lists it: hide when it is visible, show when hidden. */
+const entityChangeOf = (start: ViewState, schema: ViewSchema, lists: (op: string) => boolean, random: () => number): Change | undefined => {
+  const able = schema.columns.filter((c) => c.sensitivity !== "restricted" && c.entity !== undefined);
+  const column = able[Math.floor(random() * able.length)];
+  if (!column) return undefined;
+  if (start.visibleColumnIds.includes(column.id)) {
+    return lists("columns.hide") && column.capabilities.includes("hide") ? [{ type: "columns.hide", columnIds: [column.id] }] : undefined;
+  }
+  return lists("columns.show") && column.capabilities.includes("show") ? [{ type: "columns.show", columnIds: [column.id] }] : undefined;
+};
+
+/** A comparison on one amount or day column the User may filter, in the form GridCue builds it. */
+const literalFilterOf = (schema: ViewSchema, random: () => number): Change | undefined => {
+  const below = (n: number) => Math.floor(random() * n);
+  const able = schema.columns.filter(
+    (c) =>
+      c.sensitivity !== "restricted" &&
+      c.capabilities.includes("filter") &&
+      (AMOUNTS.has(c.kind) || c.kind === "date" || c.kind === "datetime"),
+  );
+  const column = able[below(able.length)];
+  if (!column) return undefined;
+  const one = (): string | number =>
+    AMOUNTS.has(column.kind)
+      ? column.kind === "percent"
+        ? Math.round(random() * 10_000) / 10_000
+        : Math.round(random() * 1_000_000) / 100
+      : `2026-${String(1 + below(12)).padStart(2, "0")}-${String(1 + below(28)).padStart(2, "0")}`;
+  const operator = (["gt", "gte", "lt", "lte", "between"] as const)[below(5)] as "gt" | "gte" | "lt" | "lte" | "between";
+  let value: FilterPredicate["value"] = one();
+  if (operator === "between") {
+    const [a, b] = [one(), one()];
+    if (a === b) return undefined;
+    value = a < b ? { min: a, max: b } : { min: b, max: a };
+  }
+  const tidy = tidyFilter(
+    { type: "filter.add", combineWith: "and", predicate: { id: "fl", type: "predicate", columnId: column.id, operator, value } },
+    schema,
+    random,
+  );
   return typeof tidy === "string" ? undefined : [tidy];
 };
 
@@ -517,10 +575,14 @@ export const goldFor = (
     // Not on a view with a count: GridCue asks about a count beside a new filter, and the retry would favour views without.
     const value = start.limit === undefined && random() < VALUE_FILTER ? valueFilterOf(schema, random) : undefined;
     // Before the drawn changes, so a count stays the last change.
-    const candidates: Change[] = [...words, ...(value ? [value] : []), ...drawnChanges, ...(only ? [only] : []), ...clears];
+    const entity = random() < ENTITY_CHANGE ? entityChangeOf(start, schema, lists, random) : undefined;
+    const literal = start.limit === undefined && random() < LITERAL_FILTER ? literalFilterOf(schema, random) : undefined;
+    const forced: Change[] = [];
+    for (const change of [value, entity, literal]) if (change && !forced.some((other) => changesClash(change, other))) forced.push(change);
+    const candidates: Change[] = [...words, ...forced, ...drawnChanges, ...(only ? [only] : []), ...clears];
     const wanted = 1 + below(3);
-    // A value filter drawn on its own is always one of the request's changes.
-    const chosen: Change[] = value ? [value] : [];
+    // A value filter, an entity change or a literal filter drawn on its own is always one of the request's changes.
+    const chosen: Change[] = [...forced];
     const order = candidates.map((_, i) => i);
     for (let i = order.length - 1; i > 0; i--) {
       const j = below(i + 1);

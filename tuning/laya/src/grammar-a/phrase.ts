@@ -138,7 +138,7 @@ export class Phrase {
    * word where it has another, and never a plural: the pin and totals forms read only those, and in a list of columns
    * GridCue puts a column it reads by its entity word after the others, whatever the word order.
    */
-  column(columnId: string, bias?: number, plain = false): string {
+  column(columnId: string, bias?: number, plain = false, entityChance = 0.35): string {
     const column = this.env.names.column(columnId);
     const book = this.env.names.columnNames(columnId);
     // Plain: a name that is not the entity word, where the column has one.
@@ -152,11 +152,11 @@ export class Phrase {
     // A name that is the column's entity word ("carrier") is also an entity wording; sometimes it is said in the plural.
     let isEntity = column.entity !== undefined && nameKey(name) === nameKey(column.entity);
     // Or the entity word itself, as a User says "customers" for a column called "Customer name".
-    if (!plain && column.entity !== undefined && !isEntity && this.env.dice.chance(0.12)) {
+    if (!plain && column.entity !== undefined && !isEntity && this.env.dice.chance(entityChance)) {
       name = this.cased(column.entity);
       isEntity = true;
     }
-    if (!plain && isEntity && this.env.dice.chance(0.45)) name = plural(name);
+    if (!plain && isEntity && this.env.dice.chance(0.8)) name = plural(name);
     const written = this.afterJoin(name);
     const range = this.mark(written);
     const mention = { start: range.end - name.length, end: range.end };

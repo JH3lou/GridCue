@@ -10,6 +10,8 @@ export interface Unit {
   spans: GoldSpan[];
   /** A form GridCue reads only as a whole part: no lead-in before it, and no "please" after it. */
   whole?: boolean;
+  /** No "please" or question mark after it: "reset to default please" asks which part of the view to clear. */
+  plainEnding?: boolean;
 }
 
 type Filter = Extract<ViewOperation, { type: "filter.add" }>;
@@ -201,7 +203,8 @@ const writeCondition = (p: Phrase, pred: FilterPredicate, mode: "with" | "where"
     p.value(col.id, unique);
     return true;
   }
-  // No "isn't" or "except": GridCue reads an exclusion as "is one of" the other values, and the gold draws none.
+  // No "isn't": GridCue keeps the value it names (suspected bug 1), so the gold draws no `neq`. An exclusion is written
+  // with "except" in the filter's frame, for "is one of" every other value.
   if (op === "in") {
     p.column(col.id);
     p.say(dice.pick([" is ", " is either ", " is one of ", " is "]));
@@ -234,12 +237,25 @@ const filterUnit = (env: Env, op: Filter, index: number): Unit | undefined => {
   if (col.kind === "enum" && (pred.operator === "eq" || pred.operator === "in")) {
     const ids = enumValueIds(pred);
     chunks = valueChunks(env, col.id, ids);
+    // "Every value but one or two": "shipments except air", which GridCue builds as "is one of" the others.
+    const left = (col.enumValues ?? []).map((v) => v.id).filter((id) => !ids.includes(id));
+    const leftClean = left.every((id) => (names.valueNames(col.id, id).clean ?? 0) > 0);
+    const canExcept = pred.operator === "in" && left.length >= 1 && left.length <= 2 && leftClean;
     const frame = dice.weighted([
       ["valueFirst", 36],
       ["where", 30],
       ["that", pred.operator === "in" ? 0 : 8],
+      ["except", canExcept ? 30 : 0],
     ] as const);
-    if (frame === "valueFirst" && clean()) {
+    if (frame === "except") {
+      p.say(`${verb} `);
+      p.rowsOrGeneric();
+      p.say(` ${dice.pick(["except", "other than", "excluding", "but not"])} `);
+      p.list(
+        left.map((id) => () => p.value(col.id, [id])),
+        "or",
+      );
+    } else if (frame === "valueFirst" && clean()) {
       p.say(`${verb} `);
       writeIds();
       p.say(" ");
@@ -296,9 +312,14 @@ export const fusedFilters = (env: Env, ops: Array<{ op: Filter; index: number }>
   const cols = ops.map(({ op }) => env.names.column(op.predicate.columnId));
   if (!ops.every(({ op }, i) => readsAfterWith(cols[i] as ColumnDescriptor, op.predicate))) return undefined;
   // A yes/no column's name, or its "no", runs into the conditions beside it in one part ("no legal review needed and
-  // yearly run rate from …"), and a second condition on one column asks which column its literal is for. Those stay
-  // parts of their own.
-  if (cols.some((c) => c.kind === "boolean") || new Set(cols.map((c) => c.id)).size < cols.length) return undefined;
+  // yearly run rate from …"), so does an empty form ("with no dispatch deadline and …"), and a second condition on
+  // one column asks which column its literal is for. Those stay parts of their own.
+  if (
+    cols.some((c) => c.kind === "boolean") ||
+    new Set(cols.map((c) => c.id)).size < cols.length ||
+    ops.some(({ op }) => op.predicate.operator === "isEmpty" || op.predicate.operator === "isNotEmpty")
+  )
+    return undefined;
   const phrases = ops.map(({ index }) => new Phrase(env, index, buf));
   // With an "also", the first filter's phrase starts before it, so the cue lies in its phrase.
   if (env.keepsFilters) (phrases[0] as Phrase).begin();
@@ -401,7 +422,7 @@ const sortUnit = (env: Env, op: Sort, index: number, start: ViewState): Unit => 
       return;
     }
     // A part's sort has one direction, said once: GridCue places a direction word only once in a part.
-    if (written.length === 2 && !addedOnly && dice.chance(0.25)) {
+    if (written.length === 2 && !addedOnly && dice.chance(0.7)) {
       // The inner level first, with wording that may put it inside the outer: "sort by weight within carrier".
       const [outer, inner] = written as [SortSpec, SortSpec];
       item(inner, explicit(inner))();
@@ -590,7 +611,7 @@ const groupUnit = (env: Env, op: Group, index: number, start: ViewState): Unit =
   const levels = (): void => {
     if (written.length === 2 && !addedOnly) {
       const [outer, inner] = written as [string, string];
-      if (dice.chance(0.5)) {
+      if (dice.chance(0.8)) {
         p.column(inner, undefined, true);
         p.say(" ");
         p.cue(dice.pick(["within", "inside", "in each", "for each", "per", "nested in", "under"]), "reversal");
@@ -646,18 +667,24 @@ const groupUnit = (env: Env, op: Group, index: number, start: ViewState): Unit =
 };
 
 const columnsUnit = (env: Env, op: Extract<ViewOperation, { type: "columns.show" | "columns.hide" }>, index: number): Unit => {
-  const { dice } = env;
+  const { dice, names } = env;
   const p = new Phrase(env, index);
   const hide = op.type === "columns.hide";
   const ids = op.columnIds;
   p.begin();
   const one = ids.length === 1;
+  // One column that names another record ("Seller") is mostly named by the record, "hide sellers", which GridCue asks
+  // about (the column, or the records): the `reading` question. "The seller column" would settle it, so it isn't used.
+  const entity = one && names.column(ids[0] as string).entity !== undefined;
   const form = dice.weighted([
     ["verb", 50],
-    ["theColumn", 25],
+    ["theColumn", entity ? 0 : 25],
     ["alt", 25],
   ] as const);
-  if (form === "theColumn") {
+  if (entity) {
+    p.say(hide ? "hide " : dice.pick(["show ", "unhide ", "bring back ", "show me "]));
+    p.column(ids[0] as string, undefined, false, 0.9);
+  } else if (form === "theColumn") {
     p.say(hide ? dice.pick(["hide the ", "hide the ", "remove the "]) : dice.pick(["show the ", "add the ", "show the "]));
     p.columnList(ids);
     p.say(one ? " column" : " columns");
@@ -821,7 +848,7 @@ const densityUnit = (env: Env, op: Extract<ViewOperation, { type: "density.set" 
   return { text: p.text, spans: [p.span()], whole: true };
 };
 
-/** A reset, read whole: "reset to default please" asks which of the view's parts to clear. */
+/** A reset. It takes a lead-in, but no "please" after it: "reset to default please" asks which part to clear. */
 const resetUnit = (env: Env, index: number): Unit => {
   const { dice } = env;
   const p = new Phrase(env, index);
@@ -835,11 +862,14 @@ const resetUnit = (env: Env, index: number): Unit => {
       ["reset back to normal", 5],
       ["clear everything", 10],
       ["restore the default view", 6],
+      ["start over", 8],
+      ["reset everything back to the default", 6],
+      ["go back to the default view", 6],
     ] as const),
     "reset",
   );
   p.end();
-  return { text: p.text, spans: [p.span()], whole: true };
+  return { text: p.text, spans: [p.span()], plainEnding: true };
 };
 
 const filterClearUnit = (env: Env, index: number): Unit => {
