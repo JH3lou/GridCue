@@ -311,7 +311,7 @@ describe("the oracle check on 200 held-out cases", () => {
   let summary: OracleSummary;
 
   beforeAll(async () => {
-    const { cases, drawn } = splitCases("heldout", 0, 200);
+    const { cases, drawn } = splitCases("heldout", 0, 200, { unsealed: true });
     const drawnCases: DrawnCase[] = cases.map((c, i) => ({ gold: c.gold, rendered: c.rendered, drawn: drawn[i] as DrawnSchema }));
     results = [];
     for (const c of drawnCases) results.push(await runOracle(c.gold, c.rendered, c.drawn));

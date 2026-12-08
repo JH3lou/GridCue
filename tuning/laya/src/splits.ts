@@ -1,5 +1,6 @@
-import { createHash, randomInt } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { createHash, randomBytes, randomInt } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { EvalCase } from "../../../evals/run";
@@ -21,8 +22,10 @@ import { CAPABILITY_SETS, type DrawnSchema, NAMING_STYLES, PRACTICE_SETS, schema
  *   included.
  *
  * The practice and dev seeds go in `protocol.json`. The reserved, final and heldout seeds are drawn by `sealInit`, kept
- * only in the sealed directory, and stand in `protocol.json` as their SHA-256 hashes. No case equals an `evals/`
- * Utterance after normalising.
+ * only in the sealed directory, and stand in `protocol.json` as their salted SHA-256 hashes. A sealed split is drawn
+ * from its sealed seed, or from a plain seed only with `unsealed: true`, which is for tooling development and never for
+ * an editor session. No case equals an `evals/` Utterance after normalising, no case of dev, reserved, final or heldout
+ * equals a practice case, and no heldout case equals a dev case.
  */
 
 export const SPLITS = ["practice", "dev", "reserved", "final", "heldout"] as const;
@@ -118,6 +121,8 @@ export interface SplitReport {
   cases: number;
   /** Drawn cases dropped because their Utterance equals an `evals/` Utterance after normalising. */
   dropped: number;
+  /** Drawn cases dropped because their Utterance equals one of another split's (practice, or dev for heldout). */
+  repeated: number;
   /** Seeds whose gold or rendering was undefined, and so were skipped. */
   skipped: number;
   /** Cases sharing at least one 8-gram of words with an `evals/` Utterance, and how many 8-grams they share in all. */
@@ -125,26 +130,85 @@ export interface SplitReport {
   eightGramsShared: number;
 }
 
+/** A sealed split's seed, as read from the sealed directory: the only seed a sealed split takes without `unsealed`. */
+export class SealedSeed {
+  constructor(
+    readonly dir: string,
+    readonly split: (typeof SEALED_SPLITS)[number],
+    readonly seed: number,
+  ) {}
+  toJSON(): string {
+    return "[sealed]";
+  }
+}
+
+/** Another split, by its seed and size, whose Utterances a split must not repeat. */
+export interface SplitRef {
+  seed: number;
+  count: number;
+}
+
+/**
+ * The practice and dev splits tooling and tests check against until `protocol.json` pins the real ones. `generate`
+ * never falls back on these: it takes the seeds and sizes as flags.
+ */
+export const TOOLING_REFS: { practice: SplitRef; dev: SplitRef } = { practice: { seed: 0, count: 2000 }, dev: { seed: 0, count: 2000 } };
+
+export interface SplitOptions {
+  /** Draws reserved, final or heldout from a plain seed: for tooling development only, never for an editor session. */
+  unsealed?: boolean;
+  contamination?: Contamination;
+  /** The practice split (and for heldout, the dev split) whose Utterances this split must not repeat. */
+  practice?: SplitRef;
+  dev?: SplitRef;
+}
+
+const isSealedSplit = (split: Split): split is (typeof SEALED_SPLITS)[number] => (SEALED_SPLITS as readonly string[]).includes(split);
+
+const utterancesCache = new Map<string, Set<string>>();
+/** The normalised Utterances of a practice or dev split, drawn once per process. */
+const utterancesOf = (split: "practice" | "dev", ref: SplitRef, practice: SplitRef): Set<string> => {
+  const key = `${split}:${ref.seed}:${ref.count}:${split === "dev" ? `${practice.seed}:${practice.count}` : ""}`;
+  const known = utterancesCache.get(key);
+  if (known) return known;
+  const { cases } = splitCases(split, ref.seed, ref.count, split === "dev" ? { practice } : {});
+  const set = new Set(cases.map((c) => normalizeUtterance(c.rendered.utterance)));
+  utterancesCache.set(key, set);
+  return set;
+};
+
 /**
  * `count` cases of a split from its seed, and how the split met decontamination. Case `k` takes its own seed, so a
- * split's first cases are the same whatever `count` is. A case whose gold or rendering is undefined is skipped, and
- * one whose Utterance equals an `evals/` Utterance after normalising is dropped; the next seed takes its place.
+ * split's first cases are the same whatever `count` is. A case whose gold or rendering is undefined is skipped. One
+ * whose Utterance equals an `evals/` Utterance after normalising is dropped, and so is one that repeats a practice case
+ * (dev, reserved, final and heldout) or a dev case (heldout); the next seed takes its place. Left out, the practice and
+ * dev splits are `TOOLING_REFS`.
  */
 export const splitCases = (
   split: Split,
-  seed: number,
+  seedOrSealed: number | SealedSeed,
   count: number,
-  contamination: Contamination = fromEvals(),
+  options: SplitOptions = {},
 ): { cases: SplitCase[]; drawn: DrawnSchema[]; report: SplitReport } => {
+  if (isSealedSplit(split) && !(seedOrSealed instanceof SealedSeed) && !options.unsealed) {
+    throw new Error(`The ${split} split is sealed: draw it from its sealed seed, or pass unsealed for tooling development only.`);
+  }
+  if (seedOrSealed instanceof SealedSeed && seedOrSealed.split !== split) throw new Error(`That seed is ${seedOrSealed.split}'s.`);
+  const seed = seedOrSealed instanceof SealedSeed ? seedOrSealed.seed : seedOrSealed;
+  const contamination = options.contamination ?? fromEvals();
+  const practice = options.practice ?? TOOLING_REFS.practice;
+  const taken = new Set<string>();
+  if (split !== "practice") for (const u of utterancesOf("practice", practice, practice)) taken.add(u);
+  if (split === "heldout") for (const u of utterancesOf("dev", options.dev ?? TOOLING_REFS.dev, practice)) taken.add(u);
   const heldout = split === "heldout";
   const families = heldout ? [HELD_OUT_FAMILY] : PRACTICE_FAMILIES;
   const sets = heldout ? CAPABILITY_SETS : PRACTICE_SETS;
   const grammar = grammarOf(split);
   const cases: SplitCase[] = [];
   const drawn: DrawnSchema[] = [];
-  const report: SplitReport = { split, cases: 0, dropped: 0, skipped: 0, eightGramCases: 0, eightGramsShared: 0 };
+  const report: SplitReport = { split, cases: 0, dropped: 0, repeated: 0, skipped: 0, eightGramCases: 0, eightGramsShared: 0 };
   for (let k = 0; cases.length < count; k++) {
-    if (k > count * 4 + 100) throw new Error(`The ${split} split draws too few cases from seed ${seed}.`);
+    if (k > count * 4 + 100) throw new Error(`The ${split} split draws too few cases from its seed.`);
     const random = seededRandom(caseSeed(split, seed, k));
     const below = (n: number) => Math.floor(random() * n);
     const family = families[below(families.length)];
@@ -159,8 +223,13 @@ export const splitCases = (
       report.skipped++;
       continue;
     }
-    if (contamination.utterances.has(normalizeUtterance(rendered.utterance))) {
+    const said = normalizeUtterance(rendered.utterance);
+    if (contamination.utterances.has(said)) {
       report.dropped++;
+      continue;
+    }
+    if (taken.has(said)) {
+      report.repeated++;
       continue;
     }
     const shared = ngrams(rendered.utterance, 8).filter((g) => contamination.eightGrams.has(g)).length;
@@ -174,8 +243,8 @@ export const splitCases = (
 };
 
 /** The dev split's cases with their schemas, for the oracle check: `count` of them from `seed`. */
-export const devCases = (count: number, seed = 0): DrawnCase[] => {
-  const { cases, drawn } = splitCases("dev", seed, count);
+export const devCases = (count: number, seed = 0, options: SplitOptions = {}): DrawnCase[] => {
+  const { cases, drawn } = splitCases("dev", seed, count, options);
   return cases.map((c, i) => ({ gold: c.gold, rendered: c.rendered, drawn: drawn[i] as DrawnSchema }));
 };
 
@@ -212,37 +281,115 @@ export const checkOutDir = (dir: string, options: { sealed?: boolean } = {}): vo
   );
 };
 
-/** The SHA-256 of a seed, as `protocol.json` records it: the hex digest of the seed written in decimal. */
-export const seedHash = (seed: number): string => createHash("sha256").update(String(seed)).digest("hex");
+/**
+ * The commitment to a sealed seed, as `protocol.json` records it: the hex SHA-256 of `salt:seed`, the salt 32 random
+ * bytes in hex. A seed below 2^31 alone could be found by trying them all; with the salt it can't.
+ */
+export const seedHash = (seed: number, salt: string): string => createHash("sha256").update(`${salt}:${seed}`).digest("hex");
 
 const SEEDS_FILE = "seeds.json";
 
+type Sealed = (typeof SEALED_SPLITS)[number];
+
 /**
- * Draws a random seed for each sealed split, writes them to `<dir>/seeds.json` (readable by its owner only), and
- * returns only their hashes. Refuses a directory inside the repository, and never overwrites seeds already drawn.
+ * Draws a random seed and a random 32-byte salt for each sealed split, writes them to `<dir>/seeds.json` (readable by
+ * its owner only), and returns only the salted hashes. Refuses a directory inside the repository, and never overwrites
+ * seeds already drawn.
  */
-export const sealInit = (dir: string): Record<(typeof SEALED_SPLITS)[number], string> => {
+export const sealInit = (dir: string): Record<Sealed, string> => {
   checkOutDir(dir, { sealed: true });
   const file = join(dir, SEEDS_FILE);
   if (existsSync(file)) throw new Error(`${file} exists: sealed seeds are drawn once.`);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const seeds = Object.fromEntries(SEALED_SPLITS.map((s) => [s, randomInt(0, 2 ** 31)])) as Record<(typeof SEALED_SPLITS)[number], number>;
+  const seeds = Object.fromEntries(
+    SEALED_SPLITS.map((s) => [s, { seed: randomInt(0, 2 ** 31), salt: randomBytes(32).toString("hex") }]),
+  ) as Record<Sealed, { seed: number; salt: string }>;
   writeFileSync(file, `${JSON.stringify(seeds)}\n`, { mode: 0o600, flag: "wx" });
-  return Object.fromEntries(SEALED_SPLITS.map((s) => [s, seedHash(seeds[s])])) as Record<(typeof SEALED_SPLITS)[number], string>;
+  return Object.fromEntries(SEALED_SPLITS.map((s) => [s, seedHash(seeds[s].seed, seeds[s].salt)])) as Record<Sealed, string>;
 };
 
-/** A sealed split's seed, read from the sealed directory. Never printed. */
-export const sealedSeed = (dir: string, split: (typeof SEALED_SPLITS)[number]): number => {
-  const seeds = JSON.parse(readFileSync(join(dir, SEEDS_FILE), "utf8")) as Record<string, unknown>;
-  const seed = seeds[split];
-  if (!Number.isInteger(seed)) throw new Error(`No sealed seed for ${split} in ${dir}.`);
-  return seed as number;
+const readSeal = (dir: string, split: Sealed): { seed: number; salt: string } => {
+  const seeds = JSON.parse(readFileSync(join(dir, SEEDS_FILE), "utf8")) as Record<string, { seed?: unknown; salt?: unknown }>;
+  const entry = seeds[split];
+  if (!entry || !Number.isInteger(entry.seed) || typeof entry.salt !== "string") throw new Error(`No sealed seed for ${split} in ${dir}.`);
+  return { seed: entry.seed as number, salt: entry.salt };
 };
 
-/** Writes a split's cases to `<dir>/<split>.jsonl` and its report to `<dir>/<split>.report.json`. */
-export const writeSplit = (dir: string, cases: readonly SplitCase[], report: SplitReport): void => {
-  checkOutDir(dir);
+/** A sealed split's seed, read from the sealed directory. Never printed: it writes itself as "[sealed]". */
+export const sealedSeed = (dir: string, split: Sealed): SealedSeed => new SealedSeed(resolve(dir), split, readSeal(dir, split).seed);
+
+/** A sealed split's salted hash, as `seal-init` printed it. */
+export const sealedHash = (dir: string, split: Sealed): string => {
+  const { seed, salt } = readSeal(dir, split);
+  return seedHash(seed, salt);
+};
+
+/** The hex SHA-256 of a file's bytes, or of a directory's files in name order. */
+const hashOf = (path: string): string => {
+  const hash = createHash("sha256");
+  const visit = (p: string) => {
+    if (statSync(p).isDirectory()) for (const name of readdirSync(p).sort()) visit(join(p, name));
+    else hash.update(relative(REPO, p)).update("\0").update(readFileSync(p)).update("\0");
+  };
+  visit(path);
+  return hash.digest("hex");
+};
+
+/** What pins a split: the GridCue commit, the sources that made it, and the content written. */
+export interface SplitManifest {
+  split: Split;
+  cases: number;
+  /** The seed for practice and dev; for a sealed split, its salted hash, or "unsealed" for a plain-seed draw. */
+  seed: number | string;
+  practice?: SplitRef;
+  dev?: SplitRef;
+  gridcueCommit: string;
+  /** True when the working tree had changes `gridcueCommit` doesn't hold. */
+  dirty: boolean;
+  grammar: string;
+  sources: Record<string, string>;
+  /** The hex SHA-256 of `<split>.jsonl` as written. */
+  contentHash: string;
+}
+
+const SRC = fileURLToPath(new URL("./", import.meta.url));
+const git = (...args: string[]) => execFileSync("git", args, { cwd: REPO, encoding: "utf8" }).trim();
+
+/**
+ * Writes a split's cases to `<dir>/<split>.jsonl`, its report to `<dir>/<split>.report.json` and its manifest to
+ * `<dir>/<split>.manifest.json`. A reserved, final or heldout split is written only under `sealedDir`.
+ */
+export const writeSplit = (
+  dir: string,
+  cases: readonly SplitCase[],
+  report: SplitReport,
+  pin: { seed: number | SealedSeed; practice?: SplitRef; dev?: SplitRef; sealedDir?: string },
+): SplitManifest => {
+  if (isSealedSplit(report.split)) {
+    if (!pin.sealedDir || !within(dir, pin.sealedDir)) {
+      throw new Error(`The ${report.split} split is written only under the sealed directory: not ${dir}.`);
+    }
+    checkOutDir(pin.sealedDir, { sealed: true });
+  } else checkOutDir(dir);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, `${report.split}.jsonl`), `${cases.map((c) => JSON.stringify(c)).join("\n")}\n`);
+  const content = `${cases.map((c) => JSON.stringify(c)).join("\n")}\n`;
+  writeFileSync(join(dir, `${report.split}.jsonl`), content);
   writeFileSync(join(dir, `${report.split}.report.json`), `${JSON.stringify(report, null, 2)}\n`);
+  const grammar = grammarOf(report.split);
+  const manifest: SplitManifest = {
+    split: report.split,
+    cases: cases.length,
+    seed: pin.seed instanceof SealedSeed ? sealedHash(pin.seed.dir, pin.seed.split) : isSealedSplit(report.split) ? "unsealed" : pin.seed,
+    ...(report.split !== "practice" ? { practice: pin.practice ?? TOOLING_REFS.practice } : {}),
+    ...(report.split === "heldout" ? { dev: pin.dev ?? TOOLING_REFS.dev } : {}),
+    gridcueCommit: git("rev-parse", "HEAD"),
+    dirty: git("status", "--porcelain").length > 0,
+    grammar: grammar.name,
+    sources: Object.fromEntries(
+      [`grammar-${grammar.name}`, "gold.ts", "schemas.ts", "families", "grammar.ts", "splits.ts"].map((p) => [p, hashOf(join(SRC, p))]),
+    ),
+    contentHash: createHash("sha256").update(content).digest("hex"),
+  };
+  writeFileSync(join(dir, `${report.split}.manifest.json`), `${JSON.stringify(manifest, null, 2)}\n`);
+  return manifest;
 };
