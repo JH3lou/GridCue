@@ -76,13 +76,17 @@ const avg = (columnId: string): AggregationSpec => ({ columnId, function: "avg" 
 const totals = (...aggregations: AggregationSpec[]): ViewOperation => ({ type: TOTALS, aggregations });
 const groupBy = (...columnIds: string[]): ViewOperation => ({ type: "group.set", columnIds });
 
-/** A grid that lists `aggregation.set`, as the Rows Adapter does with `renders: ["totals"]`, or one that doesn't. */
+/**
+ * A grid that lists `aggregation.set`, as the Rows Adapter does with `renders: ["totals"]`, or one that doesn't. With
+ * `functions`, its adapter says it applies only those totals, in `aggregationFunctions`.
+ */
 const grid = ({
   totals: lists = true,
   view = {} as Partial<ViewState>,
   s = schema,
   provider = mock as IntentProvider,
   audit = undefined as Parameters<typeof createGridCue>[0]["audit"],
+  functions = undefined as AggregationSpec["function"][] | undefined,
 } = {}) => {
   const rows = createRowsAdapter({ schema: s });
   rows.setState((v) => ({ ...v, ...view }));
@@ -90,7 +94,11 @@ const grid = ({
     ...rows,
     getCapabilities: () => {
       const caps = rows.getCapabilities();
-      return { ...caps, operations: [...caps.operations, ...(lists ? [TOTALS] : [])] };
+      return {
+        ...caps,
+        operations: [...caps.operations, ...(lists ? [TOTALS] : [])],
+        ...(functions ? { aggregationFunctions: functions } : {}),
+      };
     },
   };
   return { adapter, cue: createGridCue({ adapter, provider, ...(audit ? { audit } : {}) }) };
@@ -1914,5 +1922,67 @@ describe("the third choice for an adjective made from a column's name (spec 5.4)
   it("keeps two choices on a grid that doesn't show totals", async () => {
     const asked = await propose("most concentrated households first", { totals: false });
     expect(labels(asked.questions[0])).toEqual(["Group by Household", "Use the Household column"]);
+  });
+});
+
+// A grid whose adapter applies fewer total functions than a sum and an average (`aggregationFunctions`, ADR 0029). The
+// Controller passes the adapter's list to the compiler, so a request for a total the grid doesn't apply asks, with no
+// choices, before any Preview, and a question never offers a choice that would end unsupported (order plan, section 12
+// D, PR 37). Each runs through the Rows Adapter, limited to a sum as a Host would limit it.
+describe("a grid that applies only a sum (ADR 0029)", () => {
+  const sumOnly = { functions: ["sum"] as AggregationSpec["function"][] };
+  const labels = (q: { options?: Array<{ label: string }> } | undefined) => q?.options?.map((o) => o.label);
+
+  it.each([
+    ["average concentration", "This grid can't show the average of Concentration."],
+    ["average market value", "This grid can't show the average of Market value."],
+    ["average concentration by advisor", "This grid can't show the average of Concentration."],
+    ["group by advisor and average concentration", "This grid can't show the average of Concentration."],
+    ["group by advisor and average market value", "This grid can't show the average of Market value."],
+    ["total market value and average concentration", "This grid can't show the average of Concentration."],
+  ])("asks about “%s” with no choices, and applies nothing", async (request, prompt) => {
+    const asked = await propose(request, sumOnly);
+    expect(asked.status).toBe("needs_clarification");
+    expect(asked.questions.map((q) => q.prompt)).toEqual([prompt]);
+    expect(asked.questions[0]?.options).toBeUndefined();
+    expect(asked.lines).toBeNull();
+    expect(await asked.cue.apply()).toBe(false);
+    expect(asked.adapter.getState().state.aggregations).toEqual([]);
+    expect(asked.adapter.getState().state.groupBy).toEqual([]);
+  });
+
+  it("asks about a total that doesn't fit its column with no “Yes”, and an answer of “avg” applies nothing", async () => {
+    const asked = await propose("total concentration", sumOnly);
+    expect(asked.questions.map((q) => q.prompt)).toEqual(["Concentration can't be totalled."]);
+    expect(asked.questions[0]?.options).toBeUndefined();
+    expect(asked.cue.answer(asked.questions[0]?.id ?? "", "avg")?.status).not.toBe("ready");
+    expect(await asked.cue.apply()).toBe(false);
+    expect(asked.adapter.getState().state.aggregations).toEqual([]);
+  });
+
+  it("doesn't offer to rank by an average, and an answer of “rank” applies nothing", async () => {
+    const asked = await propose("most concentrated households first", sumOnly);
+    expect(labels(asked.questions[0])).toEqual(["Group by Household", "Use the Household column"]);
+    expect(asked.cue.answer(asked.questions[0]?.id ?? "", "rank")?.status).not.toBe("ready");
+    expect(await asked.cue.apply()).toBe(false);
+    expect(asked.adapter.getState().state.groupBy).toEqual([]);
+  });
+
+  it("still applies a sum, and still offers to rank by one", async () => {
+    const summed = await propose("total market value by advisor", sumOnly);
+    expect(summed.status).toBe("ready");
+    expect(summed.operations).toEqual([groupBy("advisor"), totals(sum("value"))]);
+    expect(await summed.cue.apply()).toBe(true);
+    expect(summed.adapter.getState().state.aggregations).toEqual([sum("value")]);
+    const asked = await propose("largest households first", { s: measured, ...sumOnly });
+    expect(labels(asked.questions[0])).toContain("Rank households by total Market value");
+  });
+
+  it("reads as before on a grid whose adapter lists both, or says nothing", async () => {
+    for (const functions of [["sum", "avg"] as AggregationSpec["function"][], undefined]) {
+      const read = await propose("average concentration", { functions });
+      expect(read.status).toBe("ready");
+      expect(read.operations).toEqual([totals(avg("concentration"))]);
+    }
   });
 });

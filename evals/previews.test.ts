@@ -44,6 +44,10 @@ import { loadPreviews, previewOf } from "./previews";
 const WHOLE_DAYS = "Whole days, in America/New_York time";
 /** The same note on a schema with no Calendar, which takes the browser's time zone: the machine's, in a test. */
 const WHOLE_DAYS_HERE = `Whole days, in ${new Intl.DateTimeFormat().resolvedOptions().timeZone} time`;
+/** The lines of three House Terms' filters (evals/house-terms.ts). */
+const LARGE_LINE = "Filter Market value above $1,000,000 (Large)";
+const UNASSIGNED_LINE = "Show only rows where Advisor is empty (Unassigned)";
+const MATERIAL_LINE = "Filter Amount above $10,000 (Material)";
 /** A Preview now: its lines alone when it has no notes, or its lines and notes, or `null` when it asks. */
 type Now = string[] | { lines: string[]; notes: string[] } | null;
 const CHANGED: Record<string, Now> = {
@@ -391,6 +395,65 @@ const CHANGED: Record<string, Now> = {
   // The wrong view of the totals held-out run: two totals forms in one request gave one `aggregation.set` each. The plan
   // now carries the whole list in one (operation set spec, 5.4), so its one line names both totals.
   "cases-totals-natural-heldout.jsonl: nat-two-totals": ["Show the total of Market value and the average of Concentration"],
+  // The Row Noun beside a code-read filter drops only its own words (order plan, section 12 D, PR 33). Its labelled set
+  // (`cases-row-noun-scope.jsonl`) was recorded before the fix. A longer name of the column that holds the Row Noun as
+  // an alias asked, as "accounts" dropped every name of that column; it now reads.
+  "cases-row-noun-scope.jsonl: rn-reported": [LARGE_LINE, "Show Account number"],
+  "cases-row-noun-scope.jsonl: rn-big-alias": [LARGE_LINE, "Show Account number"],
+  "cases-row-noun-scope.jsonl: rn-singular-rows": [LARGE_LINE, "Show Account number"],
+  "cases-row-noun-scope.jsonl: rn-singular-bare": [LARGE_LINE, "Show Account number"],
+  "cases-row-noun-scope.jsonl: rn-orphaned": [UNASSIGNED_LINE, "Show Account number"],
+  "cases-row-noun-scope.jsonl: rn-unassigned": [UNASSIGNED_LINE, "Show Account number"],
+  "cases-row-noun-scope.jsonl: rn-acct-alias": [LARGE_LINE, "Show Account number"],
+  "cases-row-noun-scope.jsonl: rn-hash-alias": [LARGE_LINE, "Show Account number"],
+  "cases-row-noun-scope.jsonl: rn-with-another-column": [LARGE_LINE, "Show Account number and Advisor"],
+  "cases-row-noun-scope.jsonl: rn-ledger-singular": [MATERIAL_LINE, "Show Entry number"],
+  "cases-row-noun-scope.jsonl: rn-ledger-each": [MATERIAL_LINE, "Show Entry number"],
+  "cases-row-noun-scope.jsonl: rn-ledger-uncoded": ["Show only rows where Category is empty (Uncoded)", "Show Entry number"],
+  "cases-row-noun-scope.jsonl: rn-ledger-reference": [MATERIAL_LINE, "Show Entry number"],
+  // "show the account numbers for large accounts" dropped "account numbers" with the rows and filtered alone, which
+  // would leave a hidden Account number column hidden. Its plan has no change for those words, so it now asks.
+  "cases-row-noun-scope.jsonl: rn-plural-label": null,
+  // "Hide <a column> where <a condition>" hid the column and added the filter; by the owner's ruling it asks (order plan,
+  // 12 D). `cases-hide-column-where.jsonl` joined before the fix, so its Previews were recorded as main gave them.
+  "cases-text-forms.jsonl: tf-beside-hide-same-column": null,
+  "cases-review-fixes-heldout-r2.jsonl: rf2-hide-column-where-01": null,
+  "cases-review-fixes-heldout-r2.jsonl: rf2-hide-column-where-02": null,
+  "cases-review-fixes-heldout-r2.jsonl: rf2-hide-column-where-03": null,
+  "cases-review-fixes-heldout-r2.jsonl: rf2-hide-column-where-04": null,
+  "cases-review-fixes-heldout-r2.jsonl: rf2-hide-column-where-06": null,
+  "cases-review-fixes-heldout-r2.jsonl: rf2-hide-column-where-08": null,
+  "cases-hide-column-where.jsonl: hcw-number-01": null,
+  "cases-hide-column-where.jsonl: hcw-number-02": null,
+  "cases-hide-column-where.jsonl: hcw-number-03": null,
+  "cases-hide-column-where.jsonl: hcw-number-04": null,
+  "cases-hide-column-where.jsonl: hcw-number-05": null,
+  "cases-hide-column-where.jsonl: hcw-number-06": null,
+  "cases-hide-column-where.jsonl: hcw-number-07": null,
+  "cases-hide-column-where.jsonl: hcw-number-08": null,
+  "cases-hide-column-where.jsonl: hcw-enum-01": null,
+  "cases-hide-column-where.jsonl: hcw-enum-02": null,
+  "cases-hide-column-where.jsonl: hcw-enum-03": null,
+  "cases-hide-column-where.jsonl: hcw-enum-04": null,
+  "cases-hide-column-where.jsonl: hcw-enum-05": null,
+  "cases-hide-column-where.jsonl: hcw-enum-06": null,
+  "cases-hide-column-where.jsonl: hcw-enum-07": null,
+  "cases-hide-column-where.jsonl: hcw-enum-08": null,
+  "cases-hide-column-where.jsonl: hcw-enum-09": null,
+  "cases-hide-column-where.jsonl: hcw-enum-10": null,
+  "cases-hide-column-where.jsonl: hcw-text-01": null,
+  "cases-hide-column-where.jsonl: hcw-text-02": null,
+  "cases-hide-column-where.jsonl: hcw-text-03": null,
+  "cases-hide-column-where.jsonl: hcw-text-04": null,
+  "cases-hide-column-where.jsonl: hcw-text-05": null,
+  "cases-hide-column-where.jsonl: hcw-text-06": null,
+  "cases-hide-column-where.jsonl: hcw-text-07": null,
+  "cases-hide-column-where.jsonl: hcw-shape-01": null,
+  "cases-hide-column-where.jsonl: hcw-shape-02": null,
+  "cases-hide-column-where.jsonl: hcw-shape-03": null,
+  "cases-hide-column-where.jsonl: hcw-shape-04": null,
+  "cases-hide-column-where.jsonl: hcw-shape-05": null,
+  "cases-hide-column-where.jsonl: hcw-shape-06": null,
 };
 
 /** A listed Preview as `previewOf` gives it. */
