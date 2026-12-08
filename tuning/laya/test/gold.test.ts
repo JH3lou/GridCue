@@ -47,12 +47,90 @@ describe("goldFor", () => {
     expect(drawn.filter((d) => d.gold === undefined).length).toBeLessThan(drawn.length * 0.05);
   });
 
-  it("covers the operation families a request can ask for", () => {
+  it("covers the operation families a request can ask for, pins, density and totals included", () => {
     const types = new Set<string>();
     for (const { gold } of draw(800, "operations")) if (gold?.kind === "operations") for (const op of gold.operations) types.add(op.type);
-    for (const type of ["filter.add", "filter.clear", "sort.set", "group.set", "columns.hide", "columns.show", "columns.order"]) {
+    for (const type of [
+      "filter.add",
+      "filter.clear",
+      "sort.set",
+      "group.set",
+      "columns.hide",
+      "columns.show",
+      "columns.order",
+      "columns.pin",
+      "density.set",
+      "aggregation.set",
+      "limit.set",
+    ]) {
       expect(types.has(type), type).toBe(true);
     }
+  });
+
+  it("leaves out what GridCue can't do today (the list at the top of gold.ts)", () => {
+    const amounts = new Set(["number", "currency", "percent"]);
+    let groups = 0;
+    let valueFilters = 0;
+    for (const { gold, schema } of draw(1500, "operations")) {
+      if (gold?.kind !== "operations") continue;
+      const ops = gold.operations;
+      const kindOf = (id: string) => schema.schema.columns.find((c) => c.id === id);
+      // A column order only with the show GridCue builds with it ("show only a and b").
+      const order = ops.findIndex((op) => op.type === "columns.order");
+      if (order >= 0) expect(ops.slice(0, order).some((op) => op.type === "columns.show")).toBe(true);
+      for (const op of ops) {
+        if (op.type === "sort.set") {
+          const adds = gold.start.sorts.length > 0 && gold.start.sorts.every((s, i) => JSON.stringify(s) === JSON.stringify(op.sorts[i]));
+          const named = adds ? op.sorts.slice(gold.start.sorts.length) : op.sorts;
+          expect(new Set(named.map((s) => s.direction)).size, "one direction").toBeLessThanOrEqual(1);
+        }
+        if (op.type !== "filter.add") continue;
+        const p = op.predicate;
+        const column = kindOf(p.columnId);
+        expect(p.operator).not.toBe("neq");
+        if (amounts.has(column?.kind ?? "")) expect(["isEmpty", "isNotEmpty"]).not.toContain(p.operator);
+        const values = Array.isArray(p.value) ? p.value : p.value && typeof p.value === "object" ? Object.values(p.value) : [p.value];
+        for (const v of values) {
+          if (typeof v !== "string") continue;
+          expect(v, "a time of day").not.toMatch(/^\d{4}-\d{2}-\d{2}T/);
+          if (column?.kind === "string") expect(v, "quoted capitals").toBe(v.toLowerCase());
+        }
+        if (Array.isArray(p.value)) {
+          expect(new Set(p.value).size, "a list of one, or a repeat").toBe(p.value.length);
+          expect(p.value.length).toBeGreaterThan(1);
+          expect(column?.kind).not.toBe("string");
+        }
+        if (column?.kind === "enum" && (p.operator === "eq" || p.operator === "in")) {
+          valueFilters++;
+          const listed = [...(Array.isArray(p.value) ? p.value : [p.value])].sort().join("|");
+          if (column.valueGroups?.some((g) => [...new Set(g.values)].sort().join("|") === listed)) groups++;
+        }
+      }
+      // Counts (ADR 0027).
+      const limit = ops.findIndex((op) => op.type === "limit.set");
+      const rows = ops.some((op) => op.type === "sort.set" || op.type === "filter.add" || op.type === "filter.clear");
+      if (gold.start.limit !== undefined) expect(rows, "a starting count with a change to its rows").toBe(false);
+      if (limit >= 0) expect(limit, "a count before a later change").toBe(ops.length - 1);
+    }
+    // Whole Value Groups, so that a grammar names one in at least 5% of value filters.
+    expect(groups / valueFilters).toBeGreaterThan(0.1);
+  });
+
+  it("starts a view with pins, a density and totals on the set that draws them, and adapterAt keeps them", () => {
+    const set = CAPABILITY_SETS.find((s) => s.id === "rows-renders");
+    if (!set) throw new Error("no rows-renders set");
+    let seen = 0;
+    for (let seed = 0; seed < 60; seed++) {
+      const schema = schemaFor(seed, "retail", "snake");
+      const gold = goldFor(seed, schema, set, { kind: "operations" });
+      if (!gold) continue;
+      const shown = adapterAt(set, schema.schema, gold.start).getState().state;
+      expect(shown.pinnedColumnIds).toEqual(gold.start.pinnedColumnIds);
+      expect(shown.density).toBe(gold.start.density);
+      expect(shown.aggregations).toEqual(gold.start.aggregations);
+      if (gold.start.pinnedColumnIds.start.length > 0 || gold.start.aggregations.length > 0) seen++;
+    }
+    expect(seen).toBeGreaterThan(10);
   });
 
   it("keeps one to three operations that validatePlan accepts from the starting view and that each change it", () => {
@@ -141,8 +219,19 @@ describe("goldFor", () => {
     expect([...topics].sort()).toEqual(["chitchat", "mention-only", "opinion", "question-about-data"]);
   });
 
-  it("maps operations gold to a ready expectation", () => {
-    const gold = draw(50, "operations").find((d) => d.gold?.kind === "operations")?.gold;
-    expect(gold && expectFor(gold)).toEqual({ status: "ready", operations: gold?.kind === "operations" ? gold.operations : [] });
+  it("maps operations gold to a ready expectation, with each predicate as the eval labels write it", () => {
+    const gold = draw(200, "operations").find(
+      (d) => d.gold?.kind === "operations" && d.gold.operations.some((op) => op.type === "filter.add"),
+    )?.gold;
+    if (gold?.kind !== "operations") throw new Error("no gold with a filter");
+    const expected = expectFor(gold);
+    expect(expected.status).toBe("ready");
+    expect(expected.operations).toEqual(
+      gold.operations.map((op) => {
+        if (op.type !== "filter.add") return op;
+        const { id: _id, type: _type, ...predicate } = op.predicate;
+        return { ...op, predicate };
+      }),
+    );
   });
 });

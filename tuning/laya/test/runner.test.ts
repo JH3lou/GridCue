@@ -1,6 +1,7 @@
 import type { IntentProvider, ResolutionResult } from "gridcue";
 import { describe, expect, it } from "vitest";
-import { expectedFor, runGold } from "../src/runner";
+import { expectFor } from "../src/gold";
+import { runGold } from "../src/runner";
 import { DRAWN, operationsGold, rendered, span, unsupportedGold } from "./fixture";
 
 /** A provider that gives one scripted answer and records the request it was sent. */
@@ -76,7 +77,7 @@ describe("runGold", () => {
   });
 
   it("expects a filter as the eval labels write it, without the gold's generated ID", () => {
-    expect(expectedFor(gold).operations).toEqual([
+    expect(expectFor(gold).operations).toEqual([
       { type: "filter.add", combineWith: "and", predicate: { columnId: "weight_kg", operator: "gt", value: 500 } },
     ]);
   });

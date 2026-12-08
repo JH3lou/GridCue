@@ -367,6 +367,21 @@ export const familyOf = (op: ViewOperation): string | undefined => {
   }
 };
 
+/**
+ * The families a part's gold operations are asked for by. A column order comes only with the show and hide GridCue
+ * builds with it for "show only a and b" (`columns.only`), so the three are that one family.
+ */
+export const familiesOf = (ops: readonly ViewOperation[]): Set<string> => {
+  const only = ops.some((op) => op.type === "columns.order");
+  const out = new Set<string>();
+  for (const op of ops) {
+    const family = familyOf(op);
+    if (only && (op.type === "columns.show" || op.type === "columns.hide" || op.type === "columns.order")) out.add("columns.only");
+    else if (family !== undefined) out.add(family);
+  }
+  return out;
+};
+
 /** The columns an operation sorts, groups, shows or hides, by role family. */
 const roleColumns = (op: ViewOperation, family: string): string[] => {
   if (family === "sort" && op.type === "sort.set") return op.sorts.map((s) => s.columnId);
@@ -422,7 +437,7 @@ const labelOne = (ctx: Context, q: QuestionId, text: string, options: string[]):
     return c;
   };
   const named = new Set(cg.spans.flatMap((s) => s.columns.map((m) => m.columnId)));
-  const kinds = new Set(cg.ops.map(familyOf).filter((f): f is string => f !== undefined));
+  const kinds = familiesOf(cg.ops);
   const refusalFamily = cg.refusal && cg.refusal !== "not-request" ? `unsupported.${cg.refusal}` : undefined;
 
   switch (q.type) {

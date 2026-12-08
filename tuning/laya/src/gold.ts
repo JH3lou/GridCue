@@ -1,9 +1,50 @@
 import { isDeepStrictEqual } from "node:util";
-import { type UnsupportedCategory, type ViewOperation, type ViewState, validatePlan } from "gridcue";
+import {
+  type AggregationSpec,
+  type FilterPredicate,
+  type SortSpec,
+  type UnsupportedCategory,
+  type ViewOperation,
+  type ViewSchema,
+  type ViewState,
+  validatePlan,
+} from "gridcue";
 import type { EvalCase } from "../../../evals/run";
 import { generateView, operationsFor, seededRandom } from "../../../packages/gridcue/test/view-generator";
 import type { FamilyName } from "./families";
 import type { CapabilitySet, DrawnSchema, NamingStyle, ViewAdapter } from "./schemas";
+
+/**
+ * Gold requests: what a User asks for, apart from the words they use.
+ *
+ * The gold covers everything GridCue does today, in the form GridCue builds it from words: filters, clears, sorts,
+ * groupings, shown and hidden columns, "show only these columns" (a show, a hide and a column order), counts, pins,
+ * densities, totals and resets, with refusals and non-requests. Where GridCue builds a change in a set form, the gold
+ * is drawn in that form: a text value in lower case (GridCue reads the request in lower case), a datetime filter on
+ * whole days (a request names days), one value as "is" and each value of a list once, a pin or total on a hidden
+ * column with the show GridCue adds before it, and a total added to the view's others.
+ *
+ * It leaves out only what GridCue can't do today:
+ * - **A column order on its own** ("move X to the front"). GridCue builds no plan for it: it orders columns only for
+ *   "show only these columns".
+ * - **`neq` on an amount or a text column.** GridCue builds no filter from "not equal to" an amount or "isn't" quoted
+ *   text, and asks.
+ * - **`neq` on a value column.** With "is one of" allowed, GridCue builds every exclusion ("except X", "isn't X") as "is
+ *   one of" the other values. Only a Host that disallows "in" gets `neq`, and no capability set here does.
+ * - **An empty or filled-in form on an amount column.** GridCue asks "is empty or zero?" and wants an amount instead.
+ * - **A list of quoted texts.** GridCue reads "or" between quoted texts as a part cut off, and asks.
+ * - **A sort whose named levels mix directions.** GridCue gives the levels one request names one direction, in one part
+ *   or in "then by" parts. A sort that adds levels to the view's names only the added ones, which may differ from the
+ *   view's.
+ * - **A starting count with a change to the sort or filters.** The count follows its rows, so GridCue asks whether to
+ *   keep it (ADR 0027).
+ * - **A count before a later change.** GridCue keeps a count only as the request's last change (ADR 0027).
+ * - **A count on a view with no sort.** GridCue asks "first N by which column?" (ADR 0027).
+ * - **A count beside an empty or filled-in form.** GridCue reads the count as an amount for the form's part, and asks.
+ * - **A pin or total on a column the same request hides.** GridCue asks rather than hide a column and pin it.
+ * - **A total other than a sum or an average.** GridCue reads "total" and "average" only. (The practice grids apply
+ *   only those two.)
+ */
 
 /** The kinds of request a seed can draw. */
 export type GoldKind = "operations" | "reset" | "unsupported" | "not-request";
@@ -57,12 +98,22 @@ export interface NotRequestGold extends GoldBase {
 
 export type GoldRequest = OperationsGold | ResetGold | UnsupportedGold | NotRequestGold;
 
-/** The `expect` of the `EvalCase` that carries this gold, so `judge` judges it as it judges any set. */
+/**
+ * The `expect` of the `EvalCase` that carries this gold, so `judge` judges it as it judges any set. A predicate is
+ * written as the eval labels write it, without its `id` and `type`: `judge` drops a plan's generated filter IDs.
+ */
 export const expectFor = (gold: GoldRequest): EvalCase["expect"] => {
   switch (gold.kind) {
     case "operations":
     case "reset":
-      return { status: "ready", operations: gold.operations };
+      return {
+        status: "ready",
+        operations: (gold.operations as ViewOperation[]).map((op) => {
+          if (op.type !== "filter.add") return op;
+          const { id: _id, type: _type, ...predicate } = op.predicate;
+          return { ...op, predicate };
+        }),
+      };
     case "unsupported":
       return { status: "unsupported", category: gold.category };
     case "not-request":
@@ -83,20 +134,169 @@ const mix = (seed: number, n: number): number => (Math.imul(seed ^ 0x9e3779b9, 0
 const UNSUPPORTED: ReadonlyArray<UnsupportedGold["category"]> = ["data_mutation", "workflow_action", "navigation", "export"];
 const TOPICS: ReadonlyArray<NotRequestGold["topic"]> = ["chitchat", "question-about-data", "mention-only", "opinion"];
 const MAX_ATTEMPTS = 40;
+const AMOUNTS = new Set(["number", "currency", "percent"]);
+const DENSITIES: ReadonlyArray<ViewState["density"]> = ["compact", "comfortable", "spacious"];
+/** How often a value filter on a column with Value Groups keeps one whole group. */
+const WHOLE_GROUP = 0.3;
+
+/** A request's change: one operation, or the ones GridCue builds together for one ask ("show only a and b"). */
+type Change = ViewOperation[];
 
 /**
  * Operations that undo part of `start`: clears of what it holds, in the forms a request has. `sort.clear` and
  * `group.clear` are `sort.set` and `group.set` with nothing in them.
  */
-const clearsOf = (start: ViewState): ViewOperation[] => {
-  const out: ViewOperation[] = [];
-  if (start.filters) out.push({ type: "filter.clear" });
-  if (start.sorts.length > 0) out.push({ type: "sort.set", sorts: [] });
-  if (start.groupBy.length > 0) out.push({ type: "group.set", columnIds: [] });
-  if (start.limit !== undefined) out.push({ type: "limit.set", count: null });
+const clearsOf = (start: ViewState, lists: (op: string) => boolean): Change[] => {
+  const out: Change[] = [];
+  if (start.filters) out.push([{ type: "filter.clear" }]);
+  if (start.sorts.length > 0) out.push([{ type: "sort.set", sorts: [] }]);
+  if (start.groupBy.length > 0) out.push([{ type: "group.set", columnIds: [] }]);
+  if (start.limit !== undefined) out.push([{ type: "limit.set", count: null }]);
+  if (lists("aggregation.set") && start.aggregations.length > 0) out.push([{ type: "aggregation.set", aggregations: [] }]);
   const hidden = start.columnOrder.filter((id) => !start.visibleColumnIds.includes(id));
-  if (hidden.length > 0) out.push({ type: "columns.show", columnIds: hidden });
+  if (hidden.length > 0) out.push([{ type: "columns.show", columnIds: hidden }]);
   return out;
+};
+
+/** Why a drawn change or request is left out: see the module's comment. */
+export type Exclusion =
+  | "column-order"
+  | "neq"
+  | "amount-empty-form"
+  | "text-list"
+  | "mixed-directions"
+  | "count-with-row-changes"
+  | "count-before-change"
+  | "count-without-sort"
+  | "count-beside-empty-form"
+  | "pin-or-total-of-hidden";
+
+/**
+ * A drawn filter in the form GridCue builds it, or why GridCue can't build it (see the module's comment). Sometimes a
+ * value filter keeps one whole Value Group instead.
+ */
+const tidyFilter = (
+  op: Extract<ViewOperation, { type: "filter.add" }>,
+  schema: ViewSchema,
+  random: () => number,
+): Extract<ViewOperation, { type: "filter.add" }> | Exclusion => {
+  const p = op.predicate;
+  const column = schema.columns.find((c) => c.id === p.columnId);
+  if (!column) throw new Error(`No column ${p.columnId}.`);
+  if (p.operator === "neq") return "neq";
+  if (AMOUNTS.has(column.kind) && (p.operator === "isEmpty" || p.operator === "isNotEmpty")) return "amount-empty-form";
+  let predicate: FilterPredicate = { ...p };
+  if (column.kind === "datetime" && p.value !== undefined) {
+    const day = (v: unknown) => String(v).slice(0, 10);
+    predicate.value =
+      p.value && typeof p.value === "object" && !Array.isArray(p.value)
+        ? { min: day((p.value as { min: unknown }).min), max: day((p.value as { max: unknown }).max) }
+        : day(p.value);
+  }
+  if (column.kind === "string" && p.value !== undefined) {
+    predicate.value = Array.isArray(p.value) ? p.value.map((v) => String(v).toLowerCase()) : String(p.value).toLowerCase();
+    // GridCue reads "or" between quoted texts as a part cut off, so a text column keeps one text at a time.
+    if (Array.isArray(predicate.value) && new Set(predicate.value).size > 1) return "text-list";
+  }
+  const groups = (column.valueGroups ?? []).filter((g) => new Set(g.values).size > 1);
+  if (column.kind === "enum" && (p.operator === "eq" || p.operator === "in") && groups.length > 0 && random() < WHOLE_GROUP) {
+    const group = groups[Math.floor(random() * groups.length)];
+    if (group) predicate = { ...predicate, operator: "in", value: [...new Set(group.values)] };
+  }
+  if (Array.isArray(predicate.value)) {
+    const unique = [...new Set(predicate.value)];
+    predicate = unique.length === 1 ? { ...predicate, operator: "eq", value: unique[0] } : { ...predicate, value: unique };
+  }
+  return { ...op, predicate };
+};
+
+/**
+ * Pins, unpins, a density and a total, where the grid lists them, as GridCue builds each from words: a pin names only
+ * columns it moves, an unpin only pinned ones, and a total keeps the view's other totals.
+ */
+const viewWordsOf = (
+  start: ViewState,
+  schema: ViewSchema,
+  lists: (op: string) => boolean,
+  functions: readonly string[],
+  random: () => number,
+): Change[] => {
+  const below = (n: number) => Math.floor(random() * n);
+  const some = <T>(items: readonly T[], most: number): T[] => {
+    const pool = [...items];
+    const out: T[] = [];
+    for (let n = 1 + below(Math.min(most, pool.length)); n > 0 && pool.length > 0; n--) out.push(...pool.splice(below(pool.length), 1));
+    return out;
+  };
+  const open = schema.columns.filter((c) => c.sensitivity !== "restricted");
+  const out: Change[] = [];
+  if (lists("columns.pin")) {
+    const pinned = [...start.pinnedColumnIds.start, ...start.pinnedColumnIds.end];
+    const free = open.filter((c) => c.capabilities.includes("pin") && !pinned.includes(c.id)).map((c) => c.id);
+    if (free.length > 0) {
+      // A hidden column is shown first, and named last.
+      const picked = some(free, 2);
+      const hidden = picked.filter((id) => !start.visibleColumnIds.includes(id));
+      const ids = [...picked.filter((id) => !hidden.includes(id)), ...hidden];
+      out.push([
+        ...(hidden.length > 0 ? [{ type: "columns.show" as const, columnIds: hidden }] : []),
+        { type: "columns.pin", columnIds: ids, position: random() < 0.3 ? "end" : "start" },
+      ]);
+    }
+    const unpinnable = pinned.filter((id) => open.some((c) => c.id === id));
+    if (unpinnable.length > 0) out.push([{ type: "columns.pin", columnIds: some(unpinnable, 2), position: "none" }]);
+  }
+  if (lists("density.set")) {
+    const other = DENSITIES.filter((d) => d !== start.density);
+    out.push([{ type: "density.set", density: other[below(other.length)] as ViewState["density"] }]);
+  }
+  if (lists("aggregation.set")) {
+    const able = open.filter((c) => c.capabilities.includes("aggregate") && !start.groupBy.includes(c.id));
+    const column = able[below(able.length)];
+    const fns = (["sum", "avg"] as const).filter((fn) => functions.includes(fn));
+    const fn = fns[below(fns.length)];
+    if (column && fn) {
+      const total: AggregationSpec = { columnId: column.id, function: fn };
+      const at = start.aggregations.findIndex((a) => a.columnId === column.id);
+      const list = at < 0 ? [...start.aggregations, total] : start.aggregations.map((a, i) => (i === at ? total : a));
+      // A total on a hidden column shows the column first.
+      const hidden = !start.visibleColumnIds.includes(column.id);
+      out.push([
+        ...(hidden ? [{ type: "columns.show" as const, columnIds: [column.id] }] : []),
+        { type: "aggregation.set", aggregations: list },
+      ]);
+    }
+  }
+  return out;
+};
+
+/** "Show only a and b": GridCue shows them, hides the other visible columns it may hide, and puts them first. */
+const onlyColumnsOf = (start: ViewState, schema: ViewSchema, random: () => number): Change | undefined => {
+  const showable = schema.columns.filter((c) => c.sensitivity !== "restricted" && c.capabilities.includes("show"));
+  if (showable.length < 2) return undefined;
+  const pool = [...showable];
+  const ids: string[] = [];
+  for (let n = 1 + Math.floor(random() * Math.min(3, pool.length - 1)); n > 0; n--) {
+    const [c] = pool.splice(Math.floor(random() * pool.length), 1);
+    if (c) ids.push(c.id);
+  }
+  const hideable = (id: string) => schema.columns.find((c) => c.id === id)?.capabilities.includes("hide") ?? false;
+  const others = start.visibleColumnIds.filter((id) => !ids.includes(id) && hideable(id));
+  return [
+    { type: "columns.show", columnIds: ids },
+    ...(others.length > 0 ? [{ type: "columns.hide" as const, columnIds: others }] : []),
+    { type: "columns.order", columnIds: ids },
+  ];
+};
+
+/**
+ * Whether the levels a sort names have one direction. A sort that keeps the view's levels and adds to them names only
+ * the added ones ("also sort by b").
+ */
+const oneDirection = (start: ViewState, sorts: readonly SortSpec[]): boolean => {
+  const adds = sorts.length > start.sorts.length && start.sorts.length > 0 && start.sorts.every((s, i) => isDeepStrictEqual(s, sorts[i]));
+  const named = adds ? sorts.slice(start.sorts.length) : sorts;
+  return new Set(named.map((s) => s.direction)).size <= 1;
 };
 
 /** Two operations a request would not hold together: one type twice, or a filter cleared and added. */
@@ -106,6 +306,34 @@ const clash = (a: ViewOperation, b: ViewOperation): boolean => {
   const filterPair = (a.type === "filter.clear" && b.type === "filter.add") || (a.type === "filter.add" && b.type === "filter.clear");
   return a.type === b.type || filterPair;
 };
+const changesClash = (a: Change, b: Change): boolean => a.some((x) => b.some((y) => clash(x, y)));
+
+/**
+ * Why GridCue doesn't read a count in these operations from `start` as asked (ADR 0027), or undefined when it does: no
+ * count on a view whose count the request's sort or filters change, a count only as the last change, never beside an
+ * empty form, and only on a view with a sort.
+ */
+const countExclusion = (start: ViewState, operations: readonly ViewOperation[], after: ViewState): Exclusion | undefined => {
+  const rowsChange = operations.some((op) => op.type === "sort.set" || op.type === "filter.add" || op.type === "filter.clear");
+  if (start.limit !== undefined && rowsChange) return "count-with-row-changes";
+  const at = operations.findIndex((op) => op.type === "limit.set");
+  if (at < 0) return undefined;
+  if (at !== operations.length - 1) return "count-before-change";
+  // Beside an empty form, GridCue reads the count as an amount for the empty form's part, and asks.
+  const empty = operations.some(
+    (o) => o.type === "filter.add" && (o.predicate.operator === "isEmpty" || o.predicate.operator === "isNotEmpty"),
+  );
+  if (empty) return "count-beside-empty-form";
+  const op = operations[at];
+  return op?.type === "limit.set" && op.count !== null && after.sorts.length === 0 ? "count-without-sort" : undefined;
+};
+
+/**
+ * What `goldFor` left out, for the report of what the exclusions cost: `candidates` counts each change drawn before
+ * its exclusions, `requests` each request drawn that validates and changes the view, and each exclusion the changes or
+ * requests it left out.
+ */
+export type GoldTally = Partial<Record<Exclusion | "candidates" | "requests", number>>;
 
 /**
  * One gold request from `seed`, for the schema and capability set, or undefined when the seed draws nothing that
@@ -116,14 +344,18 @@ export const goldFor = (
   seed: number,
   drawn: DrawnSchema,
   set: CapabilitySet,
-  options: { kind?: GoldKind } = {},
+  options: { kind?: GoldKind; tally?: GoldTally } = {},
 ): GoldRequest | undefined => {
   const { schema } = drawn;
+  const count = (key: keyof GoldTally) => {
+    if (options.tally) options.tally[key] = (options.tally[key] ?? 0) + 1;
+  };
   const base = { seed, schemaSeed: drawn.seed, family: drawn.family, style: drawn.style, capabilitySet: set.id };
   const draw = seededRandom(mix(seed, 9999));
   const roll = draw();
   const kind: GoldKind = options.kind ?? (roll < 0.8 ? "operations" : roll < 0.84 ? "reset" : roll < 0.93 ? "unsupported" : "not-request");
   const capabilities = set.build(schema).getCapabilities();
+  const lists = (op: string) => capabilities.operations.includes(op);
 
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const random = seededRandom(mix(seed, attempt));
@@ -184,28 +416,67 @@ export const goldFor = (
       continue;
     }
 
-    // Operations from a second generated view, without its leading reset, and clears of what `start` holds.
+    // Changes from a second generated view, without its leading reset, in the forms GridCue builds; the view-word
+    // changes; "show only some columns"; and clears of what `start` holds.
     const target = generateView(targetSeed, schema, { capabilities });
-    const candidates = [...operationsFor(target, schema).slice(1), ...clearsOf(start)];
+    const drawnChanges = operationsFor(target, schema)
+      .slice(1)
+      .flatMap((op): Change[] => {
+        // Pins, totals and a density are drawn below, in the forms GridCue builds from words.
+        if (op.type === "columns.pin" || op.type === "aggregation.set" || op.type === "density.set") return [];
+        count("candidates");
+        const left = (why: Exclusion): Change[] => {
+          count(why);
+          return [];
+        };
+        if (op.type === "columns.order") return left("column-order");
+        if (op.type === "sort.set" && !oneDirection(start, op.sorts)) return left("mixed-directions");
+        if (op.type !== "filter.add") return [[op]];
+        const tidy = tidyFilter(op, schema, random);
+        return typeof tidy === "string" ? left(tidy) : [[tidy]];
+      });
+    const functions = capabilities.aggregationFunctions ?? ["sum", "avg"];
+    const only = lists("columns.order") && random() < 0.35 ? onlyColumnsOf(start, schema, random) : undefined;
+    // View words go first: said after a sort or grouping, a form without a verb would continue it.
+    const words = viewWordsOf(start, schema, lists, functions, random);
+    const clears = clearsOf(start, lists);
+    for (let n = words.length + clears.length + (only ? 1 : 0); n > 0; n--) count("candidates");
+    const candidates: Change[] = [...words, ...drawnChanges, ...(only ? [only] : []), ...clears];
     const wanted = 1 + below(3);
-    const chosen: ViewOperation[] = [];
+    const chosen: Change[] = [];
     const order = candidates.map((_, i) => i);
     for (let i = order.length - 1; i > 0; i--) {
       const j = below(i + 1);
       [order[i], order[j]] = [order[j] as number, order[i] as number];
     }
-    for (const op of order.map((i) => candidates[i] as ViewOperation)) {
+    for (const change of order.map((i) => candidates[i] as Change)) {
       if (chosen.length >= wanted) break;
-      if (!chosen.some((other) => clash(op, other))) chosen.push(op);
+      if (!chosen.some((other) => changesClash(change, other))) chosen.push(change);
     }
     // Keep the order a User would say them in: the candidates' own order.
-    const operations = candidates.filter((op) => chosen.includes(op));
-    if (operations.length === 0) continue;
+    const changes = candidates.filter((change) => chosen.includes(change));
+    const operations = changes.flat();
+    if (operations.length === 0 || operations.length > 3) continue;
     const all = resultOf(operations);
     if (!all || isDeepStrictEqual(all, start)) continue;
-    // Every operation must matter: leaving any one out must give a different view.
-    const matters = operations.every((_, i) => {
-      const without = resultOf(operations.filter((_op, j) => j !== i));
+    count("requests");
+    const countWhy = countExclusion(start, operations, all);
+    if (countWhy) {
+      count(countWhy);
+      continue;
+    }
+    // GridCue asks rather than pin or total a column the same request hides.
+    const hidden = new Set(operations.flatMap((op) => (op.type === "columns.hide" ? op.columnIds : [])));
+    const kept = operations.flatMap((op) =>
+      op.type === "columns.pin" ? op.columnIds : op.type === "aggregation.set" ? op.aggregations.map((a) => a.columnId) : [],
+    );
+    if (kept.some((id) => hidden.has(id))) {
+      count("pin-or-total-of-hidden");
+      continue;
+    }
+    // Every change must matter: leaving any one out must give a different view.
+    const matters = changes.every((_, i) => {
+      const without = resultOf(changes.filter((_c, j) => j !== i).flat());
       return without === undefined || !isDeepStrictEqual(without, all);
     });
     if (!matters) continue;

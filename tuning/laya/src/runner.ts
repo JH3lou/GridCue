@@ -1,4 +1,4 @@
-import { createGridCue, type IntentProvider, type ResolutionRequest, type ViewOperation, type ViewPlan } from "gridcue";
+import { createGridCue, type IntentProvider, type ResolutionRequest, type ViewPlan } from "gridcue";
 import { type EvalCase, judge, type Verdict } from "../../../evals/run";
 import { adapterAt, expectFor, type GoldRequest } from "./gold";
 import type { Rendered } from "./grammar";
@@ -13,29 +13,11 @@ export interface GoldRun {
   request: ResolutionRequest | null;
 }
 
-/**
- * `expectFor(gold)` as the eval labels write it. `judge` drops a plan's generated filter IDs, and the eval labels write
- * a predicate without its `id` and `type`; the gold keeps both, so every filter would be judged a different view. They
- * are dropped here. (`expectFor` in gold.ts should do this itself; reported to the lead.)
- */
-export const expectedFor = (gold: GoldRequest): EvalCase["expect"] => {
-  const expect = expectFor(gold);
-  if (!expect.operations) return expect;
-  return {
-    ...expect,
-    operations: (expect.operations as ViewOperation[]).map((op) => {
-      if (op.type !== "filter.add") return op;
-      const { id: _id, type: _type, ...predicate } = op.predicate;
-      return { ...op, predicate };
-    }),
-  };
-};
-
 /** The `EvalCase` that carries a rendered gold request, so `judge` judges it as it judges every other set. */
 export const caseFor = (gold: GoldRequest, rendered: Rendered): EvalCase => ({
   id: `${gold.family}-${gold.style}-${gold.capabilitySet}-${gold.seed}`,
   utterance: rendered.utterance,
-  expect: expectedFor(gold),
+  expect: expectFor(gold),
 });
 
 /**
