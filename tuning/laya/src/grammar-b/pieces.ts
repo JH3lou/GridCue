@@ -11,7 +11,9 @@ export type Mark =
   | { kind: "value"; columnId: string; valueIds: string[] }
   | { kind: "literal"; value: Scalar; role: LiteralMention["role"] }
   | { kind: "direction"; direction: "asc" | "desc" }
-  | { kind: "cue"; cue: CueMention["kind"] };
+  | { kind: "cue"; cue: CueMention["kind"] }
+  /** The words belong to this operation alone: one phrase of several operations GridCue builds from one ask. */
+  | { kind: "op"; operationIndex: number };
 
 export interface Marked {
   text: string;
@@ -33,6 +35,8 @@ export interface Part {
   /** The text between the previous phrase and this one. Empty for the first. */
   joiner: string;
   capitalize: boolean;
+  /** Punctuation written right after the phrase, outside it (GridCue's parts end before a "?"). */
+  suffix?: string;
 }
 
 const capitalized = (pieces: Piece[]): Piece[] => {
@@ -50,11 +54,25 @@ export const assemble = (parts: readonly Part[], tail = ""): Rendered => {
     utterance += part.joiner;
     const joined = part.pieces.filter((piece) => textOfPiece(piece) !== "");
     const pieces = part.capitalize ? capitalized(joined) : joined;
+    // Pieces marked with an operation each give that operation its own phrase. Words with no such mark are in none.
+    const split = pieces.some((piece) => typeof piece !== "string" && piece.marks.some((m) => m.kind === "op"));
+    const here = new Map<number | null, GoldSpan>();
+    const spanFor = (index: number | null, at: number): GoldSpan => {
+      let span = here.get(index);
+      if (!span) {
+        span = { operationIndex: index, phrase: { start: at, end: at }, columns: [], values: [], literals: [] };
+        here.set(index, span);
+      }
+      return span;
+    };
     const start = utterance.length;
-    const span: GoldSpan = { operationIndex: part.operationIndex, phrase: { start, end: start }, columns: [], values: [], literals: [] };
     for (const piece of pieces) {
       const from = utterance.length;
       utterance += textOfPiece(piece);
+      const own = typeof piece === "string" ? undefined : piece.marks.find((m) => m.kind === "op");
+      const span = split ? (own?.kind === "op" ? spanFor(own.operationIndex, from) : undefined) : spanFor(part.operationIndex, start);
+      if (!span) continue;
+      span.phrase.end = utterance.length;
       if (typeof piece === "string") continue;
       const range: TextRange = { start: from, end: utterance.length };
       for (const mark of piece.marks) {
@@ -74,11 +92,14 @@ export const assemble = (parts: readonly Part[], tail = ""): Rendered => {
           case "cue":
             span.cues = [...(span.cues ?? []), { range, kind: mark.cue }];
             break;
+          case "op":
+            break;
         }
       }
     }
-    span.phrase = { start, end: utterance.length };
-    spans.push(span);
+    if (!split && !here.has(part.operationIndex)) spanFor(part.operationIndex, start);
+    utterance += part.suffix ?? "";
+    spans.push(...here.values());
   }
   utterance += tail;
   // Spans for operations run in the order of the gold operations, wherever the phrases sit in the Utterance.

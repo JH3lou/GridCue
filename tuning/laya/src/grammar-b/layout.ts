@@ -1,5 +1,5 @@
 import type { AggregationSpec, ColumnKind, SortSpec, ViewOperation } from "gridcue";
-import { type Core, type Ctx, colRef, columnOf, cue, listOf, rowsRef } from "./context";
+import { bareList, type Core, type Ctx, colRef, columnOf, cue, Decline, listOf, rowsRef } from "./context";
 import { filterCore } from "./filters";
 import { literalMark } from "./literals";
 import { type Marked, marked, type Piece } from "./pieces";
@@ -21,7 +21,7 @@ const DIRECTION_WORDS: Record<Flavor, Record<Direction, string[]>> = {
     asc: ["lowest first", "smallest first", "low to high", "ascending", "asc", "from lowest to highest"],
   },
   day: {
-    desc: ["newest first", "latest first", "most recent first", "descending", "newest to oldest", "desc"],
+    desc: ["newest first", "latest first", "descending", "newest to oldest", "desc"],
     asc: ["oldest first", "earliest first", "ascending", "oldest to newest", "asc"],
   },
   alpha: { desc: ["Z to A", "descending", "desc"], asc: ["A to Z", "alphabetically", "ascending", "asc"] },
@@ -49,12 +49,7 @@ const levelsOf = (ctx: Ctx, levels: readonly SortSpec[]): Piece[] => {
     );
     const said = r.pick(DIRECTION_WORDS[flavor][first.direction]);
     const word = marked(said, { kind: "direction", direction: first.direction });
-    // "Descending, not ascending": a reversal, written out.
-    const flipped: Piece[] =
-      levels.length === 1 && (said === "ascending" || said === "descending") && r.chance(0.2)
-        ? [", ", cue(`not ${said === "descending" ? "ascending" : "descending"}`, "reversal")]
-        : [];
-    return [...cols, r.pick([" ", ", "]), word, ...flipped];
+    return [...cols, r.pick([" ", ", "]), word];
   }
   const items = levels.map((l): Piece[] => {
     const flavor = flavorOf([kindOf(ctx, l.columnId)]);
@@ -182,7 +177,7 @@ const hideCore = (ctx: Ctx, ids: readonly string[]): Core => {
       (): Piece[] => ["take the ", ...list(), ` ${word} out`],
       (): Piece[] => ["hide ", ...list(), " from view"],
     ])(),
-    terse: r.pick([(): Piece[] => ["hide ", ...list()], (): Piece[] => ["no ", ...list(), ` ${word}`]])(),
+    terse: r.pick([(): Piece[] => ["hide ", ...list()], (): Piece[] => ["hide the ", ...list(), ` ${word}`]])(),
   };
 };
 
@@ -201,124 +196,125 @@ const showCore = (ctx: Ctx, ids: readonly string[]): Core => {
   };
 };
 
-const orderCore = (ctx: Ctx, ids: readonly string[]): Core => {
+const withOp = (piece: Piece, operationIndex: number): Marked =>
+  typeof piece === "string"
+    ? marked(piece, { kind: "op", operationIndex })
+    : { ...piece, marks: [...piece.marks, { kind: "op", operationIndex }] };
+
+/**
+ * "Show only the a and b columns": GridCue shows them, hides the other columns and puts them first, so the gold holds a
+ * show, a hide (when other columns are visible) and an order, and one phrase says them all. Each operation gets the
+ * words it owns, side by side, so no two phrases overlap.
+ */
+export const onlyCore = (ctx: Ctx, ids: readonly string[], show: number, hide: number | undefined, order: number): Core => {
   const { r } = ctx;
-  const { list, word } = columnList(ctx, ids);
-  const order = ids.length > 1 && r.chance(0.35) ? " in that order" : "";
+  const named = (): Piece[] =>
+    bareList(
+      ids.map((id) => colRef(ctx, id)),
+      r,
+    ).map((p) => withOp(p, show));
+  const noun = ids.length > 1 ? " columns" : " column";
+  const the = r.chance(0.8);
+  const body = (): Piece[] => [withOp(the ? " the " : " ", show), ...named(), ...(the ? [withOp(noun, show)] : [])];
+  const only = hide ?? order;
   return {
-    say: r.pick([
-      (): Piece[] => ["put the ", ...list(), ` ${word} first${order}`],
-      (): Piece[] => ["move the ", ...list(), ` ${word} to the front${order}`],
-      (): Piece[] => ["bring the ", ...list(), ` ${word} to the front${order}`],
-      (): Piece[] => ["put the ", ...list(), ` ${word} at the start${order}`],
-      (): Piece[] => ["move the ", ...list(), ` ${word} to the left${order}`],
-      (): Piece[] => ["show the ", ...list(), ` ${word} first${order}`],
-    ])(),
-    terse: [...list(), ` ${word} first${order}`],
+    say: [withOp(r.pick(["show", "show", "keep"]), order), withOp(" only", only), ...body()],
+    codeRead: true,
+    noNeed: true,
   };
 };
 
 const pinCore = (ctx: Ctx, ids: readonly string[], position: "start" | "end" | "none"): Core => {
   const { r } = ctx;
-  const { list, word } = columnList(ctx, ids);
-  const side = position === "end" ? r.pick(["right", "right", "right", "end", "back"]) : r.pick(["left", "left", "left", "start", "front"]);
-  return {
-    say: r.pick([
-      (): Piece[] => ["pin the ", ...list(), ` ${word} to the ${side}`],
-      (): Piece[] => ["pin the ", ...list(), ` ${word} on the ${side}`],
-      (): Piece[] => ["freeze the ", ...list(), ` ${word} at the ${side}`],
-      (): Piece[] => ["keep the ", ...list(), ` ${word} pinned to the ${side}`],
-    ])(),
-    terse: ["pin ", ...list(), ` ${word} ${side}`],
-  };
+  const list = (): Piece[] =>
+    bareList(
+      ids.map((id) => colRef(ctx, id)),
+      r,
+    );
+  const noun = ids.length > 1 ? "columns" : "column";
+  // A yes/no column's name is the column only with "column" after it.
+  const needsNoun = ids.some((id) => columnOf(ctx, id).kind === "boolean");
+  if (position === "none") {
+    const forms = [(): Piece[] => ["unpin the ", ...list(), ` ${noun}`], ...(needsNoun ? [] : [(): Piece[] => ["unpin ", ...list()]])];
+    return { say: r.pick(forms)(), bare: true };
+  }
+  const side = position === "end" ? r.pick(["right", "right", "end"]) : r.pick(["left", "left", "start"]);
+  const forms = [
+    (): Piece[] => ["pin the ", ...list(), ` ${noun} to the ${side}`],
+    ...(needsNoun ? [] : [(): Piece[] => ["pin ", ...list(), ` to the ${side}`]]),
+    ...(position === "start"
+      ? [
+          (): Piece[] => ["pin the ", ...list(), ` ${noun}`],
+          (): Piece[] => ["freeze the ", ...list(), ` ${noun}`],
+          ...(needsNoun ? [] : [(): Piece[] => ["pin ", ...list()]]),
+        ]
+      : []),
+  ];
+  return { say: r.pick(forms)(), bare: true };
 };
 
 const totalCore = (ctx: Ctx, aggregations: readonly AggregationSpec[]): Core => {
   const { r } = ctx;
+  if (aggregations.length === 0) {
+    const say = r.pick(["remove the totals", "clear the totals", "remove the totals"]);
+    return { say: [say], terse: [r.pick(["no totals", say])], bare: true };
+  }
   const item = (a: AggregationSpec): Piece[] => {
     const col = colRef(ctx, a.columnId);
     switch (a.function) {
       case "sum":
-        return [r.pick(["total ", "the total of ", "sum of ", "the sum of "]), col];
+        return [r.pick(["total ", "sum of ", "total "]), col];
       case "avg":
-        return [r.pick(["average ", "the average of ", "avg "]), col];
-      case "min":
-        return [r.pick(["minimum ", "the minimum of "]), col];
-      case "max":
-        return [r.pick(["maximum ", "the maximum of "]), col];
-      case "count":
-        return [r.pick(["count of ", "the number of "]), col];
+        return ["average ", col];
+      default:
+        throw new Decline("a total GridCue reads only as a sum or an average");
     }
   };
-  const L = (): Piece[] =>
-    listOf(
-      aggregations.map((a) => item(a)),
-      "and",
-      r,
-    );
-  return { say: [r.pick(["show ", "show ", "give me ", "get me "]), ...L()], see: L(), terse: L() };
+  const also = r.chance(0.15) ? "also " : "";
+  const only = aggregations.length === 1 ? aggregations[0] : undefined;
+  if (only) {
+    const col = colRef(ctx, only.columnId);
+    const sum = only.function === "sum";
+    if (!sum && only.function !== "avg") throw new Decline("a total GridCue reads only as a sum or an average");
+    const word = sum ? "total" : "average";
+    return {
+      say: r.pick([
+        (): Piece[] => [also, ...item(only)],
+        (): Piece[] => [`show the ${word} of `, col],
+        (): Piece[] => [sum ? "show total " : "show the average of ", col],
+      ])(),
+      terse: [also, ...item(only)],
+      bare: true,
+    };
+  }
+  const say = [also, ...bareList(aggregations.map(item), r)];
+  return { say, terse: say, bare: true };
 };
 
 const DENSITY_WORDS = {
-  compact: ["compact", "compact", "dense", "tight"],
-  comfortable: ["comfortable", "comfortable"],
-  spacious: ["spacious", "spacious", "roomy", "airy"],
+  compact: "compact",
+  comfortable: "comfortable",
+  spacious: "spacious",
 } as const;
 
 const densityCore = (ctx: Ctx, density: "compact" | "comfortable" | "spacious"): Core => {
   const { r } = ctx;
-  const w = () => r.pick(DENSITY_WORDS[density]);
-  return {
-    say: r.pick([
-      (): Piece[] => [`${w()} view`],
-      (): Piece[] => [`show ${w()} rows`],
-      (): Piece[] => [`use ${w()} density`],
-      (): Piece[] => [`make it ${w()}`],
-      (): Piece[] => [`switch to ${w()} mode`],
-      (): Piece[] => [`set the density to ${w()}`],
-      (): Piece[] => [`go with ${w()} rows`],
-    ])(),
-    see: [r.pick([`a ${w()} view`, `the grid in ${w()} density`])],
-    terse: r.pick([(): Piece[] => [`${w()} view`], (): Piece[] => [`${w()} mode`], (): Piece[] => [`density: ${w()}`]])(),
-  };
+  const w = DENSITY_WORDS[density];
+  const say = r.pick([`${w} view`, `${w} view`, `${w} rows`, `${w} mode`, `${w} density`, `use ${w} density`]);
+  return { say: [say], terse: [r.pick([`${w} view`, `${w} mode`, say])], bare: true };
 };
 
 const limitCore = (ctx: Ctx, count: number | null): Core => {
   const { r } = ctx;
   if (count === null) {
-    const text = r.pick(["show every row", "show all rows", "remove the row limit", "remove the count", "show all of them again"]);
-    return { say: [cue(text, "clear")], terse: [cue(r.pick(["no row limit", "no count", "all rows"]), "clear")] };
+    const say = r.pick(["show every row", "show all rows", "remove the count", "show every row"]);
+    return { say: [cue(say, "clear")], terse: [cue(r.pick(["no count", say]), "clear")], bare: true };
   }
-  const sorted = ctx.gold.kind === "operations" ? ctx.gold.operations.find((o) => o.type === "sort.set") : undefined;
-  const direction: Direction | undefined =
-    (sorted && sorted.type === "sort.set" ? sorted.sorts[0]?.direction : undefined) ?? ctx.gold.start.sorts[0]?.direction;
   const n = () => literalMark(String(count), count, "count");
-  const rank = (): string =>
-    direction === "asc" ? r.pick(["smallest ", "smallest ", "bottom "]) : r.pick(["top ", "top ", "largest ", "biggest "]);
-  const ranked = direction !== undefined && r.chance(0.65);
-  const rows = () => rowsRef(ctx);
-  const say = (): Piece[] =>
-    ranked
-      ? r.pick([
-          (): Piece[] => ["show the ", rank(), n()],
-          (): Piece[] => ["show the ", rank(), n(), " ", rows()],
-          (): Piece[] => ["keep the ", rank(), n()],
-          (): Piece[] => ["limit it to the ", rank(), n()],
-          (): Piece[] => ["show only the ", rank(), n()],
-        ])()
-      : r.pick([
-          (): Piece[] => ["show only the first ", n(), " rows"],
-          (): Piece[] => ["limit it to ", n(), " rows"],
-          (): Piece[] => ["show just ", n(), " rows"],
-          (): Piece[] => ["cap it at ", n(), " rows"],
-          (): Piece[] => ["show the first ", n(), " ", rows()],
-        ])();
+  const rows = count === 1 ? " row" : " rows";
   return {
-    say: say(),
-    see: ranked ? [rank(), n(), " ", rows()] : ["the first ", n(), " ", rows()],
-    terse: ranked
-      ? [rank(), n()]
-      : r.pick([(): Piece[] => ["first ", n()], (): Piece[] => [n(), " rows only"], (): Piece[] => ["just ", n()]])(),
+    say: r.pick([(): Piece[] => ["show only the first ", n(), rows], (): Piece[] => ["only the first ", n(), rows]])(),
+    bare: true,
   };
 };
 
@@ -338,9 +334,9 @@ const clearCore = (ctx: Ctx, kind: "filter" | "sort" | "group"): Core => {
     group: ["ungroup", "ungroup everything", "remove the grouping", "clear the grouping", "clear all groups", "stop grouping"],
   } as const;
   const TERSE = {
-    filter: ["no more filters", "no filters"],
-    sort: ["no sorting", "no sort"],
-    group: ["no grouping", "ungrouped"],
+    filter: ["clear the filters", "remove all filters", "drop every filter"],
+    sort: ["unsort", "clear the sort", "remove the sorting"],
+    group: ["ungroup", "clear the grouping", "remove the grouping"],
   } as const;
   return { say: [cue(r.pick(WORDS[kind]), "clear")], terse: [cue(r.pick(TERSE[kind]), "clear")] };
 };
@@ -354,13 +350,16 @@ const resetCore = (ctx: Ctx): Core => {
     "go back to the default view",
     "start over",
     "put everything back to default",
-    "undo all my changes",
     "wipe my changes",
     "reset all",
     "clear everything",
-    "reset it all back to normal",
   ]);
-  return { say: [cue(say, "reset")], terse: [cue(r.pick(["reset", "default view", "back to defaults", "start over"]), "reset")] };
+  return {
+    say: [cue(say, "reset")],
+    terse: [cue(r.pick(["reset", "default view", "back to defaults", "start over"]), "reset")],
+    // GridCue reads "reset", "reset all" and "reset to defaults" only as the whole part.
+    ...(/^reset/.test(say) ? { noTrail: true } : {}),
+  };
 };
 
 /** How one gold operation is said, in the frames each mode needs. Throws `Decline` for wording grammar B does not trust. */
@@ -379,7 +378,7 @@ export const operationCore = (ctx: Ctx, op: ViewOperation): Core => {
     case "columns.hide":
       return hideCore(ctx, op.columnIds);
     case "columns.order":
-      return orderCore(ctx, op.columnIds);
+      throw new Decline('a column order on its own: GridCue builds one only with "show only"');
     case "columns.pin":
       return pinCore(ctx, op.columnIds, op.position);
     case "aggregation.set":

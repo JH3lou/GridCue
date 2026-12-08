@@ -1,12 +1,14 @@
 import { appendFileSync, writeFileSync } from "node:fs";
 import { createGridCue, type ResolutionRequest } from "gridcue";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { seededRandom } from "../../../packages/gridcue/test/view-generator";
 import type { FamilyName } from "../src/families";
 import { adapterAt, type GoldRequest, goldFor } from "../src/gold";
 import type { Rendered } from "../src/grammar";
-import { grammarB } from "../src/grammar-b";
+import { grammarB, unitsOf } from "../src/grammar-b";
+import { describeMiss, type OracleResult, type OracleSummary, runOracle, summarize } from "../src/oracle";
 import { CAPABILITY_SETS, type DrawnSchema, NAMING_STYLES, schemaFor } from "../src/schemas";
+import { type DrawnCase, splitCases } from "../src/splits";
 import { checkGrammar, renderingProblems } from "./grammar-contract";
 
 const SEEDS = 1000;
@@ -264,7 +266,9 @@ describe("grammar B", () => {
         cases++;
         continue;
       }
-      const clauseOk = request.clauses.length === gold.operations.length;
+      // "Show only a and b" is one ask: GridCue builds its show, its hide and its order from one Clause.
+      const asks = unitsOf(gold.operations).length;
+      const clauseOk = request.clauses.length === asks;
       const found = request.clauses.reduce((sum, clause) => sum + clause.literals.length, 0);
       const wantedLiterals = expectedLiterals(rendered, request);
       const literalOk = found === wantedLiterals;
@@ -272,7 +276,7 @@ describe("grammar B", () => {
       if (clauseOk && literalOk) passed++;
       else
         failures.push(
-          `seed ${seed} [${typesOf(gold).join(",")}] clauses ${request.clauses.length}/${gold.operations.length}, literals ${found}/${wantedLiterals}: ${rendered.utterance}`,
+          `seed ${seed} [${typesOf(gold).join(",")}] clauses ${request.clauses.length}/${asks}, literals ${found}/${wantedLiterals}: ${rendered.utterance}`,
         );
       for (const type of typesOf(gold)) {
         const row = byType.get(type) ?? { cases: 0, clauseOk: 0, literalOk: 0, ok: 0 };
@@ -295,4 +299,52 @@ describe("grammar B", () => {
     if (process.env.GRAMMAR_B_DEBUG) writeFileSync(process.env.GRAMMAR_B_DEBUG, failures.join("\n"));
     expect(share).toBeGreaterThanOrEqual(0.8);
   }, 120_000);
+});
+
+/**
+ * The oracle check on 200 held-out cases (spec 9): the same bars grammar A meets on dev. Every question GridCue asks is
+ * answered from its label, then GridCue's Controller builds the plan and `judge` compares it with the gold. `pnpm check`
+ * runs this; `tsx tuning/laya/src/oracle-cli.ts --split heldout --cases 2000` runs the full check and prints every miss.
+ */
+describe("the oracle check on 200 held-out cases", () => {
+  let results: OracleResult[] = [];
+  let summary: OracleSummary;
+
+  beforeAll(async () => {
+    const { cases, drawn } = splitCases("heldout", 0, 200);
+    const drawnCases: DrawnCase[] = cases.map((c, i) => ({ gold: c.gold, rendered: c.rendered, drawn: drawn[i] as DrawnSchema }));
+    results = [];
+    for (const c of drawnCases) results.push(await runOracle(c.gold, c.rendered, c.drawn));
+    summary = summarize(results);
+  }, 120_000);
+
+  it("explains every miss: none is left to a wrong label", () => {
+    expect(
+      results
+        .filter((r) => r.cause === "label-wrong")
+        .map(describeMiss)
+        .join("\n\n"),
+    ).toBe("");
+  });
+
+  it("gives 0 unsafe results", () => {
+    expect(
+      results
+        .filter((r) => r.verdict === "unsafe")
+        .map(describeMiss)
+        .join("\n\n"),
+    ).toBe("");
+    expect(summary.unsafe).toBe(0);
+  });
+
+  it("gives at least 95% exact plans on ready gold", () => {
+    expect(summary.exactShare).toBeGreaterThanOrEqual(0.95);
+  });
+
+  it("leaves at most 10% of each question type unlabelled, `adds` questions with a false premise aside", () => {
+    for (const [type, t] of Object.entries(summary.unlabelled)) {
+      const unlabelled = type === "adds" ? t.unlabelled - (t.reasons["premise-false"] ?? 0) : t.unlabelled;
+      expect(unlabelled / Math.max(t.asked, 1), type).toBeLessThanOrEqual(0.1);
+    }
+  });
 });
