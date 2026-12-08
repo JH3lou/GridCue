@@ -283,3 +283,11 @@ The editor is a Claude model, Fable or Opus, working in a Claude Code session. E
     *Recommended:* yes for 5, 6, 8, 9, 11, 15, 16 and 17, with two changes from direct editing:
     - **15 matters most now:** the editor sees only the practice split.
     - **9 changes shape:** an edited model ships as edit scripts plus a diff against a pinned base.
+
+## Owner's answers (round 3, 2026-12-08)
+
+| # | Owner's answer, verbatim |
+| --- | --- |
+| 19–22 | All as recommended |
+
+Every decision is now made. Question 22 carries 5, 6, 8, 9, 11, 15, 16 and 17 as recommended, with its two changes. The spec is `docs/superpowers/specs/2026-12-08-laya-direct-editing-pilot-design.md`.
