@@ -93,6 +93,23 @@ describe("schema families", () => {
         expect(clashes).toEqual([]);
       });
 
+      it("names no value with another column's value name, or its plural, inside it", () => {
+        const words = (text: string) => (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join(" ");
+        const names = family.pool.flatMap((c) =>
+          [
+            ...(c.enumValues ?? []).flatMap((v) => [v.label, ...(v.aliases ?? [])]),
+            ...(c.valueGroups ?? []).flatMap((g) => [g.label, ...(g.aliases ?? [])]),
+          ].map((n) => ({ name: words(n), columnId: c.id })),
+        );
+        const clashes = names.flatMap((a) =>
+          names
+            .filter((b) => a.columnId !== b.columnId && a.name !== b.name)
+            .filter((b) => ` ${b.name} `.includes(` ${a.name} `) || b.name === `${a.name}s` || b.name === `${a.name}es`)
+            .map((b) => `“${a.name}” (${a.columnId}) in “${b.name}” (${b.columnId})`),
+        );
+        expect(clashes).toEqual([]);
+      });
+
       it("shares no label, alias, enum value, group, row noun or entity with the wealth or ledger fixtures", () => {
         const fixtures = new Set([...namesOfSchema(wealthSchema), ...namesOfSchema(ledgerSchema)].map(lower));
         expect(namesOfFamily(family, true).filter((name) => fixtures.has(lower(name)))).toEqual([]);

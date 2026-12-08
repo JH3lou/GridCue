@@ -305,6 +305,18 @@ const TESTS: ReadonlyArray<{ cause: Cause; test: (f: Facts) => string | undefine
     },
   },
   {
+    // "Meters having a tariff of X": "having a" before a column is GridCue's "is not empty" form, so the plan adds it.
+    cause: "gold-unreachable",
+    test: (f) => {
+      const added = filtersOf(f.got ?? []).find(
+        (p) => p.operator === "isNotEmpty" && !filtersOf(f.ops).some((g) => g.columnId === p.columnId && g.operator === "isNotEmpty"),
+      );
+      return added && /\b(?:having|has|have) an? \b/i.test(f.labelled.utterance)
+        ? "unread-words: has-a: “having a X” read as “X is not empty” beside the value the gold asks for"
+        : undefined;
+    },
+  },
+  {
     cause: "gold-unreachable",
     test: (f) => {
       const q = f.labelled.questions.find((x) => x.label === null && x.reason === "unreachable");

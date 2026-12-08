@@ -116,6 +116,27 @@ describe("goldFor", () => {
     expect(groups / valueFilters).toBeGreaterThan(0.1);
   });
 
+  it("holds a filter on a value or yes/no column in at least 15% of operations gold, in every family", () => {
+    const byFamily = new Map<string, { gold: number; value: number }>();
+    for (const { gold, schema } of draw(1500, "operations")) {
+      if (gold?.kind !== "operations") continue;
+      const tally = byFamily.get(gold.family) ?? { gold: 0, value: 0 };
+      byFamily.set(gold.family, tally);
+      tally.gold++;
+      const kindOf = (id: string) => schema.schema.columns.find((c) => c.id === id)?.kind;
+      const value = gold.operations.some(
+        (op) =>
+          op.type === "filter.add" &&
+          (kindOf(op.predicate.columnId) === "boolean" ||
+            (kindOf(op.predicate.columnId) === "enum" && (op.predicate.operator === "eq" || op.predicate.operator === "in"))),
+      );
+      if (value) tally.value++;
+    }
+    const all = [...byFamily.values()].reduce((a, b) => ({ gold: a.gold + b.gold, value: a.value + b.value }), { gold: 0, value: 0 });
+    expect(all.value / all.gold).toBeGreaterThanOrEqual(0.15);
+    for (const [family, t] of byFamily) expect(t.value / t.gold, family).toBeGreaterThan(0.1);
+  });
+
   it("starts a view with pins, a density and totals on the set that draws them, and adapterAt keeps them", () => {
     const set = CAPABILITY_SETS.find((s) => s.id === "rows-renders");
     if (!set) throw new Error("no rows-renders set");

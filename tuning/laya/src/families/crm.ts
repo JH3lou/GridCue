@@ -21,7 +21,7 @@ export const crm: Family = {
         val("Closed lost", "lost"),
       ],
       valueGroups: [
-        group("Open pipeline", ["Prospecting", "Qualified", "Proposal", "Negotiation"], "still open"),
+        group("In play", ["Prospecting", "Qualified", "Proposal", "Negotiation"], "still open"),
         group("Finished", ["Closed won", "Closed lost"]),
       ],
     }),

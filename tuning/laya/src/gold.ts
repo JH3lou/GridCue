@@ -142,6 +142,12 @@ const AMOUNTS = new Set(["number", "currency", "percent"]);
 const DENSITIES: ReadonlyArray<ViewState["density"]> = ["compact", "comfortable", "spacious"];
 /** How often a value filter on a column with Value Groups keeps one whole group. */
 const WHOLE_GROUP = 0.3;
+/**
+ * How often a request holds a filter on a value or yes/no column, drawn on its own: the second generated view holds
+ * few, and the `val` and `bool` questions and the Value Group wording need practice. The request's other changes are
+ * drawn as before, so every other kind scales down evenly.
+ */
+const VALUE_FILTER = 0.2;
 
 /** A request's change: one operation, or the ones GridCue builds together for one ask ("show only a and b"). */
 type Change = ViewOperation[];
@@ -210,10 +216,38 @@ const tidyFilter = (
     if (group) predicate = { ...predicate, operator: "in", value: [...new Set(group.values)] };
   }
   if (Array.isArray(predicate.value)) {
-    const unique = [...new Set(predicate.value)];
+    // GridCue lists a column's values in the schema's order, however the words name them.
+    const rank = (v: unknown) => column.enumValues?.findIndex((e) => e.id === v) ?? -1;
+    const unique = [...new Set(predicate.value)].sort((a, b) => (column.kind === "enum" ? rank(a) - rank(b) : 0));
     predicate = unique.length === 1 ? { ...predicate, operator: "eq", value: unique[0] } : { ...predicate, value: unique };
   }
   return { ...op, predicate };
+};
+
+/**
+ * A filter on one value or yes/no column the User may filter: "is" one value, "is one of" two, or (through
+ * `tidyFilter`) a whole Value Group. Undefined when the schema has no such column.
+ */
+const valueFilterOf = (schema: ViewSchema, random: () => number): Change | undefined => {
+  const able = schema.columns.filter(
+    (c) =>
+      c.sensitivity !== "restricted" &&
+      c.capabilities.includes("filter") &&
+      (c.kind === "boolean" || (c.kind === "enum" && (c.enumValues?.length ?? 0) > 1)),
+  );
+  const below = (n: number) => Math.floor(random() * n);
+  const column = able[below(able.length)];
+  if (!column) return undefined;
+  const values = (column.enumValues ?? []).map((v) => v.id);
+  const pickValue = () => values.splice(below(values.length), 1)[0] as string;
+  const predicate: FilterPredicate =
+    column.kind === "boolean"
+      ? { id: "fv", type: "predicate", columnId: column.id, operator: "eq", value: random() < 0.5 }
+      : random() < 0.5
+        ? { id: "fv", type: "predicate", columnId: column.id, operator: "eq", value: pickValue() }
+        : { id: "fv", type: "predicate", columnId: column.id, operator: "in", value: [pickValue(), pickValue()] };
+  const tidy = tidyFilter({ type: "filter.add", combineWith: "and", predicate }, schema, random);
+  return typeof tidy === "string" ? undefined : [tidy];
 };
 
 /**
@@ -480,9 +514,13 @@ export const goldFor = (
     const words = viewWordsOf(start, schema, lists, functions, random);
     const clears = clearsOf(start, lists);
     for (let n = words.length + clears.length + (only ? 1 : 0); n > 0; n--) count("candidates");
-    const candidates: Change[] = [...words, ...drawnChanges, ...(only ? [only] : []), ...clears];
+    // Not on a view with a count: GridCue asks about a count beside a new filter, and the retry would favour views without.
+    const value = start.limit === undefined && random() < VALUE_FILTER ? valueFilterOf(schema, random) : undefined;
+    // Before the drawn changes, so a count stays the last change.
+    const candidates: Change[] = [...words, ...(value ? [value] : []), ...drawnChanges, ...(only ? [only] : []), ...clears];
     const wanted = 1 + below(3);
-    const chosen: Change[] = [];
+    // A value filter drawn on its own is always one of the request's changes.
+    const chosen: Change[] = value ? [value] : [];
     const order = candidates.map((_, i) => i);
     for (let i = order.length - 1; i > 0; i--) {
       const j = below(i + 1);

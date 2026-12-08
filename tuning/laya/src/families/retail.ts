@@ -31,9 +31,9 @@ export const retail: Family = {
         val("Cash", "notes"),
         val("Gift card", "voucher card"),
         val("Invoice", "bill later"),
-        val("Wallet", "phone pay"),
+        val("Wallet", "tap to pay"),
       ],
-      valueGroups: [group("Electronic", ["Card", "Gift card", "Wallet"], "cashless")],
+      valueGroups: [group("Cashless", ["Card", "Gift card", "Wallet"], "cash-free")],
     }),
     col("fulfilment", "Fulfilment", "enum", ["delivery method", "handover"], "How the shopper gets the goods.", {
       enumValues: [

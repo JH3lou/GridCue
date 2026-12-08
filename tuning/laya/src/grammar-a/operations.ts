@@ -295,9 +295,10 @@ export const fusedFilters = (env: Env, ops: Array<{ op: Filter; index: number }>
   const buf = new Buf();
   const cols = ops.map(({ op }) => env.names.column(op.predicate.columnId));
   if (!ops.every(({ op }, i) => readsAfterWith(cols[i] as ColumnDescriptor, op.predicate))) return undefined;
-  // After an amount or a day, "and" and a yes/no column's name read as more of the comparison.
-  if (cols.some((c, i) => i > 0 && c.kind === "boolean" && (NUMERIC.has(cols[i - 1]?.kind ?? "") || TIMED.has(cols[i - 1]?.kind ?? ""))))
-    return undefined;
+  // A yes/no column's name, or its "no", runs into the conditions beside it in one part ("no legal review needed and
+  // yearly run rate from …"), and a second condition on one column asks which column its literal is for. Those stay
+  // parts of their own.
+  if (cols.some((c) => c.kind === "boolean") || new Set(cols.map((c) => c.id)).size < cols.length) return undefined;
   const phrases = ops.map(({ index }) => new Phrase(env, index, buf));
   // With an "also", the first filter's phrase starts before it, so the cue lies in its phrase.
   if (env.keepsFilters) (phrases[0] as Phrase).begin();

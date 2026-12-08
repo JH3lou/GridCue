@@ -74,7 +74,8 @@ export const nameBookOf = (schema: ViewSchema): NameBook => {
     groupNames: (columnId, valueIds) => {
       const wanted = [...new Set(valueIds)].sort().join("|");
       const g = book.column(columnId).valueGroups?.find((x) => [...new Set(x.values)].sort().join("|") === wanted);
-      return g ? ordered([g.label, ...(g.aliases ?? [])], owners) : undefined;
+      // Only the label: GridCue reads a Value Group by its label, never by an alias.
+      return g ? ordered([g.label], owners) : undefined;
     },
     rowNouns: schema.rowNoun ? plural(schema.rowNoun) : undefined,
   };
