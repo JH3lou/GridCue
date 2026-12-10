@@ -1010,6 +1010,19 @@ describe("at or above beside another filter, with the Mock Provider", () => {
   }
 });
 
+// A clear after a sort or grouping ("sort by market value descending, then drop the filters"), found by the
+// synthetic-data generator's oracle (2026-12-10). It was read as more of the sort, "sort by drop the filters", and asked
+// which to clear; a part that only names columns still continues the sort or grouping. Before the fix: 5 exact, 5
+// asked, no wrong view, of 10. After it: 10 exact. Every case must match its label.
+describe("a clear after a sort or grouping, with the Mock Provider", () => {
+  for (const c of loadCases(new URL("./cases-then-clear.jsonl", import.meta.url))) {
+    it(`cases-then-clear.jsonl: ${c.id}`, async () => {
+      const result = await runCase(c, provider);
+      expect(result.verdict, JSON.stringify(result.plan, null, 1)).toMatch(/^(exact|safe_abstention|rejected)$/);
+    });
+  }
+});
+
 // Every existing set, run again on a grid without `group.set` (more grids spec, 10). A case whose expected plan groups
 // or ungroups must end not applied; every other case must keep the verdict it has on the Rows Adapter. A case that
 // starts grouped is left out, since a grid that can't group never holds a grouping, and so is a case with a scripted

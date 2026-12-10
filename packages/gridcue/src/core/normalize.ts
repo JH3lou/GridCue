@@ -781,8 +781,9 @@ export const normalize = (raw: string, options?: NormalizeOptions): NormalizedIn
     .map((p) => (p.startsWith(KEPT) ? { p: p.slice(1).trim(), keeps: true } : { p, keeps: false }))
     .filter(({ p }) => p.length > 0)
     .map(({ p, keeps }) => {
-      // "then by advisor", or a bare "then advisor" of at most three words, continues the sort or grouping before it.
-      const bare = !/^by\b/.test(p) && NO_VERB.test(p) && p.split(" ").length <= 3;
+      // "then by advisor", or a bare "then advisor" of at most three words, continues the sort or grouping before it. A
+      // clear of the view's own changes is its own instruction, whatever its verb: "then drop the filters".
+      const bare = !/^by\b/.test(p) && NO_VERB.test(p) && !CLEAR_WORD.test(p) && p.split(" ").length <= 3;
       const verb = levelVerb && (/^by\b/.test(p) || bare) ? levelVerb : undefined;
       const part = verb ? (/^by\b/.test(p) ? `${verb} ${p}` : `${verb} by ${p}`) : p;
       levelVerb = part.match(LEVEL_VERB)?.[1];
