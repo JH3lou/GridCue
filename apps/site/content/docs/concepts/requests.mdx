@@ -15,12 +15,13 @@ GridCue keeps the Utterance for the current interaction. It is not logged or put
 
 ## Clause
 
-One part of an Utterance that asks for one kind of change. Code splits Clauses deterministically, at punctuation, "then", and "and" or a comma before a verb such as "sort", "group" or "hide". It also splits mid-line, with no punctuation, where a different kind of change starts after an instruction ("sorted", "grouped", "show", "only", "filter", "where"). The User sees a Clause called a "part".
+One part of an Utterance that asks for one kind of change. Code splits Clauses deterministically, at punctuation, "then", and "and" or a comma before a verb such as "sort", "group" or "hide". It also splits mid-line, with no punctuation, where a different kind of change starts after an instruction ("sorted", "grouped", "show", "only", "filter", "where"). A sort whose columns each say their own direction splits at the comma or "and" between them, so each column keeps its own direction. Where GridCue can't tell which direction goes with which column, as in "sort by market value descending with unrealized gain ascending", it asks rather than sort every column one way. The User sees a Clause called a "part".
 
 | Utterance | Clauses |
 | --- | --- |
 | "Taxable accounts over $1 million, grouped by advisor" | "taxable accounts over $1 million" · "grouped by advisor" |
 | "Group by custodian, then advisor" | "group by custodian" · "group by advisor" (the second part borrows the first one's verb) |
+| "Sort by market value descending and unrealized gain ascending" | "sort by market value descending" · "sort by unrealized gain ascending" (each column keeps its own direction) |
 | "Grouped by household sorted largest to smallest" | "grouped by household" · "sorted largest to smallest" |
 | "Roth IRAs grouped by rep" | one Clause: a value before another change's verb describes which rows |
 | "Show accounts where value is over $1M" | one Clause: "show" and "where" both choose rows |

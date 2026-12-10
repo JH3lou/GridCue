@@ -32,6 +32,7 @@ import {
   comparisonSpans,
   directionBySize,
   directionFromSizeAlone,
+  directionsIn,
   type Literal,
   literalText,
   type NormalizedInput,
@@ -2677,6 +2678,17 @@ export const compile = (c: CompileInput): ViewPlan => {
           const outerScore = (a: string, b: string) => res.outer?.find((o) => o.outerId === a && o.innerId === b)?.confidence ?? 0;
           const ids = cols.map((col) => col.id);
           const levelled = family === "sort" || family === "group";
+          // A part that sorts several columns has one direction. When its words say both ("weight descending with pickup
+          // date ascending") and `normalize` couldn't split them into levels, which goes with which is asked about: one
+          // direction for every level would sort a column the wrong way (oracle check, suspected bug 2).
+          if (family === "sort" && ids.length > 1 && new Set(directionsIn(namesBlankedOf(clause.text, partMentions))).size > 1) {
+            clarifications.push({
+              id: `${key}.sort.direction`,
+              prompt: `Which way should each column be sorted? Say each one in turn, such as “sort by ${column(ids[0] ?? "")?.label ?? ids[0]} descending, then by ${column(ids[1] ?? "")?.label ?? ids[1]} ascending”.`,
+              required: true,
+            });
+            continue;
+          }
           if (REVERSAL_WORDING.test(clause.text) && ids.length === 2) {
             const [first = "", second = ""] = ids;
             const outerKey = `${key}.${family}.outer`;
