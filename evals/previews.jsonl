@@ -2003,3 +2003,13 @@
 {"file":"cases-hide-column-where.jsonl","id":"hcw-rows-05","lines":["Filter Amount at or above $100"],"notes":["Rows with no Amount are hidden too"]}
 {"file":"cases-hide-column-where.jsonl","id":"hcw-rows-06","lines":["Filter Amount at or above $100"],"notes":["Rows with no Amount are hidden too"]}
 {"file":"cases-hide-column-where.jsonl","id":"hcw-show-only-01","lines":["Filter Market value above $1,000,000"],"notes":[]}
+{"file":"cases-then-clear.jsonl","id":"tc-sort-then-drop-filters","lines":["Sort by Market value, descending","Remove the filter Registration type to Trust"],"notes":[]}
+{"file":"cases-then-clear.jsonl","id":"tc-sort-stop-drop-filters","lines":["Sort by Market value, descending","Remove the filter Registration type to Trust"],"notes":[]}
+{"file":"cases-then-clear.jsonl","id":"tc-sort-then-drop-filters-bare","lines":["Sort by Unrealized gain, ascending","Remove the filter Registration type to Trust"],"notes":[]}
+{"file":"cases-then-clear.jsonl","id":"tc-sort-then-drop-all-filters","lines":["Sort by Market value, descending","Remove the filter Registration type to Trust"],"notes":[]}
+{"file":"cases-then-clear.jsonl","id":"tc-group-then-drop-sort","lines":["Group by Advisor","Clear sorting"],"notes":[]}
+{"file":"cases-then-clear.jsonl","id":"tc-group-then-undo-sort","lines":["Group by Custodian","Clear sorting"],"notes":[]}
+{"file":"cases-then-clear.jsonl","id":"tc-sort-then-drop-grouping","lines":["Sort by Unrealized gain, descending","Clear grouping"],"notes":[]}
+{"file":"cases-then-clear.jsonl","id":"tc-sort-then-column","lines":["Sort by Market value, descending; then Advisor, ascending"],"notes":[]}
+{"file":"cases-then-clear.jsonl","id":"tc-group-then-by-column","lines":["Group by Custodian, then Advisor"],"notes":[]}
+{"file":"cases-then-clear.jsonl","id":"tc-sort-then-clear-filters","lines":["Sort by Market value, descending","Remove the filter Registration type to Trust"],"notes":[]}

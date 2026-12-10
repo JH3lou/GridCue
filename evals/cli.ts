@@ -697,6 +697,10 @@ const totalFunctions = await run(new URL("./cases-total-functions.jsonl", import
 // plan, section 12 D, PR 21), labelled before the fix (2026-12-01). On main: 8 exact, 36 asked, 21 of them where the
 // owner's ruling reads a ready plan. After the fix: 29 exact, 15 asked as labelled, no wrong view.
 const atOrAbove = await run(new URL("./cases-at-or-above.jsonl", import.meta.url), "cases-at-or-above.jsonl");
+// A clear after a sort or grouping ("then drop the filters"), found by the synthetic-data generator's oracle
+// (2026-12-10): it was read as more of the sort, "sort by drop the filters". Before the fix: 5 exact, 5 asked, no wrong
+// view, of 10. After it: 10 exact.
+const thenClear = await run(new URL("./cases-then-clear.jsonl", import.meta.url), "cases-then-clear.jsonl");
 // "Hide <a column> where <a condition>", labelled before the fix that makes it ask (order plan, 12 D), with the forms
 // that must keep their reading: a column hidden on its own or as a part of its own, the rows left out ("hide accounts
 // where …"), and "show only advisor where …". Before the fix: 14 exact, 4 asked as labelled, 32 wrong views, of 50.
@@ -790,6 +794,7 @@ const all = [
   reviewFixesTotalsHeldOut,
   totalFunctions,
   atOrAbove,
+  thenClear,
   hideColumnWhere,
   queryWithout,
   queryWithoutHeldOut,
@@ -808,6 +813,7 @@ const mockMustMatch = [
   viewWords,
   totalFunctions,
   atOrAbove,
+  thenClear,
   hideColumnWhere,
 ];
 // The TanStack run, after every Rows Adapter set, so the TanStack count path is in the gate (operation set spec,
