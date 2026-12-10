@@ -1010,6 +1010,19 @@ describe("at or above beside another filter, with the Mock Provider", () => {
   }
 });
 
+// A value's name inside a longer column name: "border" names the At customs state, "border flag" the Customs hold
+// column, and the longer name wins. Found by the synthetic-data generator's oracle (2026-12-10), with two asides that
+// name the column and must change nothing. Before the fix: 2 exact, 3 asked, 6 wrong views, of 11. After it: 7 exact,
+// 4 asked as labelled. Every case must match its label.
+describe("a value's name inside a column's name, with the Mock Provider", () => {
+  for (const c of loadCases(new URL("./cases-value-in-name.jsonl", import.meta.url))) {
+    it(`cases-value-in-name.jsonl: ${c.id}`, async () => {
+      const result = await runCase(c, provider);
+      expect(result.verdict, JSON.stringify(result.plan, null, 1)).toMatch(/^(exact|safe_abstention|rejected)$/);
+    });
+  }
+});
+
 // Every existing set, run again on a grid without `group.set` (more grids spec, 10). A case whose expected plan groups
 // or ungroups must end not applied; every other case must keep the verdict it has on the Rows Adapter. A case that
 // starts grouped is left out, since a grid that can't group never holds a grouping, and so is a case with a scripted

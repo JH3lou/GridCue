@@ -52,6 +52,30 @@ describe("matchMentions", () => {
     expect(found("open and sold, sorted by price")).toEqual(["state=open", "state=sold", "price"]);
   });
 
+  it("reads a value's name inside a longer column name as the column", () => {
+    const shipments = defineSchema(
+      [
+        { id: "state", label: "Shipment state", kind: "enum" },
+        { id: "hold", label: "Customs hold", kind: "boolean" },
+      ],
+      {
+        columns: {
+          state: { enumValues: [{ id: "at_customs", label: "At customs", aliases: ["border"] }] },
+          hold: { aliases: ["border flag"] },
+        },
+      },
+    );
+    const named = (text: string) =>
+      matchMentions(normalize(text).clauses, shipments.columns.filter(isExposed)).map((m) =>
+        m.valueId === undefined ? m.columnId : `${m.columnId}=${m.valueId}`,
+      );
+    expect(named("hide border flag")).toEqual(["hold"]);
+    expect(named("just border flag was a topic at lunch")).toEqual(["hold"]);
+    // The value's own name still names the value, beside the column's or alone.
+    expect(named("border shipments")).toEqual(["state=at_customs"]);
+    expect(named("only at customs, hide border flag")).toEqual(["state=at_customs", "hold"]);
+  });
+
   it("reads a column name after another name as the rows (rule 1)", () => {
     expect(found("show open items")).toEqual(["state=open"]);
   });

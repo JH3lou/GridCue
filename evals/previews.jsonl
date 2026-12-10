@@ -2003,3 +2003,10 @@
 {"file":"cases-hide-column-where.jsonl","id":"hcw-rows-05","lines":["Filter Amount at or above $100"],"notes":["Rows with no Amount are hidden too"]}
 {"file":"cases-hide-column-where.jsonl","id":"hcw-rows-06","lines":["Filter Amount at or above $100"],"notes":["Rows with no Amount are hidden too"]}
 {"file":"cases-hide-column-where.jsonl","id":"hcw-show-only-01","lines":["Filter Market value above $1,000,000"],"notes":[]}
+{"file":"cases-value-in-name.jsonl","id":"vn-hide-column","lines":["Hide Customs hold"],"notes":[]}
+{"file":"cases-value-in-name.jsonl","id":"vn-hide-column-word","lines":["Hide Customs hold"],"notes":[]}
+{"file":"cases-value-in-name.jsonl","id":"vn-show-column","lines":["Show Customs hold"],"notes":[]}
+{"file":"cases-value-in-name.jsonl","id":"vn-flagged","lines":["Show only rows where Customs hold is Yes"],"notes":[]}
+{"file":"cases-value-in-name.jsonl","id":"vn-value-alone","lines":["Filter Shipment state to At customs"],"notes":[]}
+{"file":"cases-value-in-name.jsonl","id":"vn-value-label","lines":["Filter Shipment state to At customs"],"notes":[]}
+{"file":"cases-value-in-name.jsonl","id":"vn-value-then-column","lines":["Filter Shipment state to At customs","Hide Customs hold"],"notes":[]}
