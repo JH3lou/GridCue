@@ -1581,6 +1581,18 @@ export const compile = (c: CompileInput): ViewPlan => {
       // view verb other than "show"), "never show never show trusts" (two negations in one part), and "show nothing
       // over $1m" or "show accounts including trusts" (whether the rows are kept or left out is unclear).
       // A code-read filter's own words ("no advisor", "isn't empty") are read with it, and never as a negation here.
+      // A yes/no column named both ways in one part ("customs hold and no customs hold") keeps no row. The provider gives
+      // one yes/no value for a column in a part, so either answer would drop the other side without a word: ask.
+      const bothWays = yesAndNo(unquoted(clause.text), own, (id) => column(id)?.kind === "boolean");
+      if (bothWays) {
+        const label = column(bothWays)?.label ?? bothWays;
+        clarifications.push({
+          id: `${key}.value.${bothWays}`,
+          prompt: `That part asks for both “${label}: Yes” and “${label}: No”. Say which one to show.`,
+          required: true,
+        });
+        continue;
+      }
       const unsure = unsureNegation(
         namesBlankedOf(unquoted(clause.text), codeRead),
         own,
@@ -3685,6 +3697,20 @@ const NOT_THERE = "GridCue can't filter for text that isn't there. Ask for the t
 const BANG_PROMPT = "GridCue can't tell what “!” leaves out. Say which rows to show.";
 /** What may sit between a negation and the value it belongs to: "not at Northgate", "non-retirement", "no restricted". */
 const ATTACHED_GAP = /^[\s-]+(?:(?:at|in|from|with|the|any) )?$/;
+/** A "not" right before a yes/no name, as `ATTACHED_GAP` allows: "no customs hold", "non-restricted", "isn't on hold". */
+const NO_BEFORE = /\b(?:not|no|non|without|(?:is|are|was|were)n'?t)[\s-]+(?:(?:at|in|from|with|the|any|on) )?$/;
+/**
+ * The yes/no column a part names both ways, as "Yes" and as "No", or `undefined`: "customs hold and no customs hold",
+ * "restricted and non-restricted". A name with a "not" right before it is its "No".
+ */
+const yesAndNo = (text: string, own: readonly Mention[], isBoolean: (columnId: string) => boolean): string | undefined => {
+  const sides = new Map<string, Set<boolean>>();
+  for (const m of own) {
+    if (m.valueId !== undefined || !isBoolean(m.columnId)) continue;
+    sides.set(m.columnId, (sides.get(m.columnId) ?? new Set()).add(!NO_BEFORE.test(text.slice(0, m.start))));
+  }
+  return [...sides].find(([, said]) => said.size > 1)?.[0];
+};
 /** The words the Mentions read as leaving the value after them out (`LEAVES_OUT`), and nothing else. */
 const LEFT_OUT = new RegExp(`^${LEAVES_OUT}$`);
 /**

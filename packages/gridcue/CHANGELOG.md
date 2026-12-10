@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A yes/no column named both ways in one part asks instead of keeping one side: "show shipments with customs hold and no customs hold" and "restricted and non-restricted accounts" ask "That part asks for both “Customs hold: Yes” and “Customs hold: No”. Say which one to show." The provider answers one yes/no value for a column in a part, so the other side was dropped without a word.
 - Beside a House Term or another filter GridCue's code reads, only the `rowNoun`'s own words are read as the rows. A longer name of the column that holds it as an alias is that column: "show the account number column for large accounts" shows Account number, where it asked.
 - `CompileInput` takes an optional `aggregationFunctions`, a sum and an average when left out, and the Controller passes the adapter's. On a grid whose adapter applies fewer total functions, "average concentration" asks "This grid can't show the average of Concentration." with no choices instead of ending unsupported after its Preview, and a question no longer offers "Yes" to an average or a ranking by a total the grid can't show.
 - "At or above", "at or below", "greater than or equal to" and "less than or equal to" before an amount no longer ask "not either one" beside another filter: "Northgate and gain at or above $50k" filters both. A real "or" between two filters still asks.
