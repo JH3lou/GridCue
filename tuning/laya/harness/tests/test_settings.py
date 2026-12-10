@@ -82,6 +82,8 @@ def test_the_template_parses_and_names_no_one_machine(work: Work):
 def test_the_sandbox_is_on_with_no_way_out(settings: dict):
     sandbox = settings["sandbox"]
     assert sandbox["enabled"] is True
+    # Fail closed: if the sandbox can't start, commands don't run unsandboxed.
+    assert sandbox["failIfUnavailable"] is True
     assert sandbox["allowUnsandboxedCommands"] is False
     assert sandbox["excludedCommands"] == []
     assert settings["permissions"]["disableBypassPermissionsMode"] == "disable"

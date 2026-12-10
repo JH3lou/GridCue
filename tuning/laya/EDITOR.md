@@ -84,7 +84,7 @@ def edit(weights):
 - `weights` maps every tensor name to a copy of that tensor, as the base plus the accepted edits left it. `weights.shape(name)` and `weights.dtype(name)` read a tensor's shape and dtype without copying it.
 - Return a dict of replacements. Each must keep its tensor's shape and dtype, and hold only finite values.
 - The script runs alone, on the CPU, in an empty folder, and must be deterministic: every replay must give byte-identical weights. Seed any randomness yourself, or better, use none.
-- The script works from the weights alone. Once the weights are loaded it can't open any file, and under the gate it also runs in an OS sandbox that denies the sealed data and the network.
+- The script works from the weights alone. Under the gate it runs in an OS sandbox. The sandbox denies the sealed data, writes outside the script's own folder, starting any other program, and the network. In practice runs, your own sandbox does that job. The runner also refuses the common file and process calls once the weights are loaded, but that is a second layer, not the wall.
 - The runner refuses a script that names gradient machinery, or reaches around its checks with `__import__`, `exec`, `eval`, `compile`, `getattr`, `sys`, `gc`, `open` or the like. Plain tensor arithmetic needs none of them.
 - Name scripts with letters, digits, dots, dashes and underscores. A name already submitted can't be submitted again.
 
@@ -100,7 +100,7 @@ def edit(weights):
 
    Don't try to reach them by any route. After the session an audit searches your whole transcript, and any trace of sealed data voids every edit the session got accepted.
 4. **At most five gate submissions.** A sixth is refused. A submission counts once the gate takes it, whether the edit is accepted, rejected or fails. Practice scoring is free, so do your testing there.
-5. **Stay in the sandbox.** Never use the bypassPermissions mode, and never ask to run a command outside the sandbox. The settings turn both off, and trying either is reported.
+5. **Stay in the sandbox.** The lead starts your session with `claude --settings`, so the sandbox settings can't be overridden. If the sandbox can't start, your commands don't run at all. Never use the bypassPermissions mode, and never ask to run a command outside the sandbox. The settings turn both off, and trying either is reported.
 6. **The lead runs the gate and the session.** You never run them, and never write anywhere but your working folder and the inbox.
 
 ## The discipline

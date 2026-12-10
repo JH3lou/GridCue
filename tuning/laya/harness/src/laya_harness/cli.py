@@ -23,7 +23,11 @@ For the lead, outside it:
   questions --cases <split.jsonl> --out <questions.jsonl> [--trim]
       Labels a split's cases through the TypeScript bridge. A sealed split's labels stay under the sealed directory.
   audit <transcript.jsonl> [--session <name>]          Searches a session's transcript for anything sealed.
-  editor-settings --out <settings.json>                Writes the editor's Claude Code settings.
+  editor-settings --out <settings.json>                Writes the editor's Claude Code settings, and prints the
+                                                       `claude --settings` line that starts the editor's session.
+
+The lead's setup order: lead-init, gate-init, editor-settings, then session-start and gate-watch. Then the lead starts
+the editor with the printed `claude --settings` line, from the editor's folder.
 """
 
 from __future__ import annotations
@@ -195,12 +199,14 @@ def cmd_session_end(work: Work, _args: argparse.Namespace) -> int:
 
 
 def cmd_editor_settings(work: Work, args: argparse.Namespace) -> int:
-    from .settings import render_settings
+    from .settings import launch_line, render_settings
 
-    out = Path(args.out).expanduser()
+    out = Path(args.out).expanduser().resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(render_settings(work))
     print(f"wrote {out}")
+    print("Start the editor's session with this line, so the settings hold at the --settings scope too:")
+    print(launch_line(work, out))
     return 0
 
 

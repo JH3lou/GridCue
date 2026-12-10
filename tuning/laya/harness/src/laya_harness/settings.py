@@ -15,8 +15,12 @@ Two layers, from Claude Code's docs (permissions, sandboxing, settings):
 
   Writes reach only the editor's own folder, the queue's inbox and the temp folder, and ``denyWrite`` names the rest
   outright. ``allowUnsandboxedCommands: false`` removes the retry outside the sandbox, and
-  ``permissions.disableBypassPermissionsMode`` removes bypassPermissions. The sandbox paths are plain absolute
-  paths.
+  ``permissions.disableBypassPermissionsMode`` removes bypassPermissions. ``failIfUnavailable`` makes Claude Code
+  refuse to run commands when the sandbox can't start, rather than run them unsandboxed. The sandbox paths are plain
+  absolute paths.
+- **Where the settings sit.** The docs make ``allowUnsandboxedCommands: false`` authoritative in user, managed or
+  ``--settings`` scope, so a project file alone isn't enough. ``launch_line`` gives the command that starts the
+  editor's session with the same file passed by ``--settings``.
 - **Permission rules are the second layer,** for Claude's own tools, which the sandbox doesn't cover:
   - ``Read(//path)`` denies Read, and Claude Code applies it to Grep and Glob. A ``Grep(path)`` or ``Glob(path)`` rule
     is accepted but matches nothing, so the template has none.
@@ -27,6 +31,7 @@ Two layers, from Claude Code's docs (permissions, sandboxing, settings):
 from __future__ import annotations
 
 import json
+import shlex
 from pathlib import Path
 
 from .paths import Work
@@ -41,3 +46,9 @@ def render_settings(work: Work, template: Path = TEMPLATE) -> str:
     rendered = text.replace("{{WORK}}", str(work.root)).replace("{{REPO}}", str(work.repo))
     json.loads(rendered)
     return rendered
+
+
+def launch_line(work: Work, settings: Path) -> str:
+    """The command that starts the editor's Claude Code session from its folder, with the settings at ``--settings``
+    scope."""
+    return f"cd {shlex.quote(str(work.editor))} && claude --settings {shlex.quote(str(settings))}"

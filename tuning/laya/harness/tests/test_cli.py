@@ -54,3 +54,11 @@ def test_submit_queues_an_edit_for_the_gate(work: Work, tmp_path: Path, capsys):
     assert (work.inbox / "0001-try.py").read_text() == script.read_text()
     assert "queue/inbox/0001-try.py" in capsys.readouterr().out
     assert cli.main(["submit", str(script)], work=work) == 2
+
+
+def test_editor_settings_prints_the_launch_line_that_puts_them_at_settings_scope(work: Work, tmp_path: Path, capsys):
+    out = tmp_path / "editor" / ".claude" / "settings.json"
+    assert cli.main(["editor-settings", "--out", str(out)], work=work) == 0
+    assert json.loads(out.read_text())["sandbox"]["failIfUnavailable"] is True
+    printed = capsys.readouterr().out.splitlines()
+    assert printed[-1] == f"cd {work.editor} && claude --settings {out.resolve()}"
