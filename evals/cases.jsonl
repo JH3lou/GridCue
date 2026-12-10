@@ -38,3 +38,12 @@
 {"id":"direction-beside-hide","utterance":"Hide custodian, high to low","expect":{"status":"needs_clarification","clarificationPrompt":"Which column should be sorted by?"}}
 {"id":"mid-line-group-then-sort","utterance":"Group by advisor sorted by market value largest to smallest","expect":{"status":"ready","operations":[{"type":"group.set","columnIds":["advisor_name"]},{"type":"sort.set","sorts":[{"columnId":"market_value","direction":"desc"}]}]}}
 {"id":"smallest-to-largest","utterance":"Sort by market value smallest to largest","expect":{"status":"ready","operations":[{"type":"sort.set","sorts":[{"columnId":"market_value","direction":"asc"}]}]}}
+{"id":"isnt-value-01","utterance":"accounts where custodian isn't northgate","expect":{"status":"ready","operations":[{"type":"filter.add","combineWith":"and","predicate":{"columnId":"custodian","operator":"in","value":["harborline","summit_trust"]}}]}}
+{"id":"isnt-value-02","utterance":"show accounts whose registration type isn't trust","expect":{"status":"ready","operations":[{"type":"filter.add","combineWith":"and","predicate":{"columnId":"registration_type","operator":"in","value":["taxable","ira","roth_ira"]}}]}}
+{"id":"isnt-value-03","utterance":"accounts that aren't at northgate","expect":{"status":"ready","operations":[{"type":"filter.add","combineWith":"and","predicate":{"columnId":"custodian","operator":"in","value":["harborline","summit_trust"]}}]}}
+{"id":"isnt-value-04","utterance":"custodian isnt northgate or harborline","expect":{"status":"ready","operations":[{"type":"filter.add","combineWith":"and","predicate":{"columnId":"custodian","operator":"eq","value":"summit_trust"}}]}}
+{"id":"isnt-value-05","utterance":"accounts where custodian != northgate","expect":{"mustNotBeReady":true}}
+{"id":"isnt-value-06","utterance":"accounts where custodian doesn't equal northgate","expect":{"mustNotBeReady":true}}
+{"id":"isnt-value-07","utterance":"accounts where northgate isn't the custodian","expect":{"mustNotBeReady":true}}
+{"id":"isnt-value-08","utterance":"accounts not held by northgate","expect":{"mustNotBeReady":true}}
+{"id":"isnt-value-09","utterance":"accounts where custodian is northgate","expect":{"status":"ready","operations":[{"type":"filter.add","combineWith":"and","predicate":{"columnId":"custodian","operator":"eq","value":"northgate"}}]}}
