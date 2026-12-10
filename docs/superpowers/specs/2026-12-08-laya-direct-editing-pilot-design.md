@@ -128,8 +128,9 @@ None reuses the wealth or ledger fixtures, which stay as eval-only fixtures (Q5)
 **Capability sets.**
 - The Rows Adapter's default.
 - A Query Adapter with `without: ["group.set"]` and `maxSorts: 1`.
+- The Rows Adapter on a table that draws pins, density and totals (`renders: ["pinning", "density", "totals"]`), so those operations reach practice too.
 
-The held-out set pairs the energy family with both of these, plus one combination never used in practice: the Query Adapter with grouping allowed and `maxSorts: 2`.
+The held-out set pairs the energy family with all three of these, plus one combination never used in practice: the Query Adapter with grouping allowed and `maxSorts: 2`.
 
 **Gold.**
 1. The seeded view generator (`packages/gridcue/test/view-generator.ts`) draws a starting View State within the schema's and grid's capabilities.
@@ -157,7 +158,19 @@ The renderer records which span of the Utterance carries each piece of gold.
    - `val`, `bool`: its values;
    - `kind`, `adds`, `dir`, `lit`, `reading` and `outer` from the matching gold.
 
-Labels attach to GridCue's own Clauses, matched by the renderer's spans. A question whose gold can't be determined, because the Clause boundaries don't line up or the question doesn't apply, is left unlabelled. It is counted and reported, and never guessed.
+Labels attach to GridCue's own Clauses, matched by the renderer's spans.
+
+**A label must be true to the words the model sees.** It is the answer that, given every other correct answer, makes GridCue's compiler build the gold plan, and it may not depend on anything the question doesn't show, such as which columns are visible. Where no option is true, the question is left unlabelled with a reason, and never guessed. Every reason is counted and reported. The reasons include:
+
+| Reason | When |
+| --- | --- |
+| `span-split` | One operation's words run across two of GridCue's parts |
+| `literal-unmatched` | GridCue read a literal that no gold words account for |
+| `only-overlap` | "Show only a and b" both shows and hides, so the plain show and hide questions have no true answer |
+| `premise-false` | A conditional question ("if it sorts or groups, does it add a level?") about a part that does neither |
+| `no-option` | A `kind` question about a pin, total, density or count, which none of its options describes |
+
+`premise-false` and `no-option` questions are not labelled. The compiler never reads the first, and the second has no true option. They sit outside the unlabelled bar (section 9), and their raw shares are reported with every run (owner, 2026-12-10).
 
 The labeller reads question IDs such as `c0_f3` and `c0_col2`, which are internal to `jev.ts`. Its tests fail on any ID pattern they don't know, so a change in `jev.ts` stops the labeller loudly instead of mislabelling.
 
@@ -165,7 +178,10 @@ The labeller reads question IDs such as `c0_f3` and `c0_col2`, which are interna
 
 **Splits.** Seeds pick the splits.
 - The practice and dev seeds are in `protocol.json`.
-- The reserved and held-out seeds are drawn at setup, written only to `~/laya-work/sealed/`, and represented in `protocol.json` by their hashes.
+- The reserved, final and held-out seeds are drawn at setup, written only to `~/laya-work/sealed/`, and represented in `protocol.json` by their salted hashes. `final` is the fresh reserved draw the stop rule uses (section 6).
+- No case of dev, reserved, final or held-out repeats a practice Utterance, and no held-out case repeats a dev one.
+
+**GridCue bugs the generator finds.** Gold leaves out requests GridCue gets wrong today, each exclusion with its reason. Bugs it reproduces in GridCue's core are fixed on `main` in their own `fix(core)` PRs, outside the pilot (owner, 2026-12-10). The pilot then picks up the fix with the next pinned GridCue commit, and that exclusion comes out.
 
 ### 5.3 Laya client
 
@@ -279,7 +295,7 @@ Each bar is fixed before its code exists.
 | --- | --- | --- |
 | Generator | The same seed gives the same cases on any machine. Every schema and gold plan validates. 0 generated Utterances equal an `evals/` Utterance | A validation failure means a generator bug, fixed at the source |
 | Labeller | **An oracle check.** A provider that answers every labelled question from its label, at p = 0.99 or 0.01, runs through the Controller on the dev split. It gives 0 `unsafe` and at least 95% `exact` on cases whose gold is ready. Every miss is listed with its cause. The owner spot-checks 100 labels, and 0 may be wrong | Below 95% means the labels or the generator disagree with the compiler. Fix them before any Laya run. This is also the ceiling any provider can reach on these cases |
-| Unlabelled questions | At most 10% of questions are unlabelled, per type | Above that, the renderer's spans need work before the baseline |
+| Unlabelled questions | At most 10% of questions are unlabelled, per type, not counting `premise-false` and `no-option` (5.2). Those two are reported as raw shares | Above that, the renderer's spans need work before the baseline |
 | Laya client | The client and the harness give the same argmax on 200 sampled questions. Trimmed questions name the same columns as the untrimmed ones | A mismatch blocks the baseline |
 | Harness replay | The baseline run twice matches exactly. An edit stack replayed twice gives byte-identical weights | A mismatch blocks session 1 |
 | Seal | The transcript audit finds 0 sealed paths, seeds or reserved Utterances in every session | A hit voids that session's edits |

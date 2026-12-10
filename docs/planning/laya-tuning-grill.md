@@ -291,3 +291,22 @@ The editor is a Claude model, Fable or Opus, working in a Claude Code session. E
 | 19–22 | All as recommended |
 
 Every decision is now made. Question 22 carries 5, 6, 8, 9, 11, 15, 16 and 17 as recommended, with its two changes. The spec is `docs/superpowers/specs/2026-12-08-laya-direct-editing-pilot-design.md`.
+
+## Decisions during the build (2026-12-10)
+
+Building the generator raised three questions.
+
+1. **Six GridCue core bugs the generator reproduced.** They are: "isn't X" keeps X; mixed sort directions in one part; an entity-word column placed after a named one; a chatty non-request that applies a filter; "then drop the filters" read as a sort; and "X and no X" on a yes/no column keeping one of them.
+   *Recommended:* fix each on `main` in its own `fix(core)` PR, outside the pilot. Gold leaves them out until then.
+2. **Questions with no true answer.** These are an `adds` question about a part that neither sorts nor groups, and a `kind` question about a pin, total, density or count.
+   *Recommended:* leave them unlabelled, keep them out of the 10% bar, and report their raw shares.
+3. **Pull requests.**
+   *Recommended:* open them only when the owner asks.
+
+| # | Owner's answer, verbatim |
+| --- | --- |
+| 1 | agree |
+| 2 | agree |
+| 3 | one or for both set of planning docs |
+
+Answer 3 means one PR carries this log, the spec and the plan. The generator and client branches stay unopened. The spec's section 5.2 records answers 1 and 2.
