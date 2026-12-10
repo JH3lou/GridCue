@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A sort whose columns each say their own direction keeps each one: "sort by weight descending and pickup date ascending" sorts Weight descending, then Pickup date ascending, where it sorted both descending. Where GridCue can't tell which direction goes with which column ("sort by weight descending with pickup date ascending"), it asks instead of sorting every column one way.
 - Beside a House Term or another filter GridCue's code reads, only the `rowNoun`'s own words are read as the rows. A longer name of the column that holds it as an alias is that column: "show the account number column for large accounts" shows Account number, where it asked.
 - `CompileInput` takes an optional `aggregationFunctions`, a sum and an average when left out, and the Controller passes the adapter's. On a grid whose adapter applies fewer total functions, "average concentration" asks "This grid can't show the average of Concentration." with no choices instead of ending unsupported after its Preview, and a question no longer offers "Yes" to an average or a ranking by a total the grid can't show.
 - "At or above", "at or below", "greater than or equal to" and "less than or equal to" before an amount no longer ask "not either one" beside another filter: "Northgate and gain at or above $50k" filters both. A real "or" between two filters still asks.

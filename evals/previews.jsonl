@@ -1012,6 +1012,8 @@
 {"file":"cases.jsonl","id":"named-amount-column","lines":["Filter Unrealized gain above $100,000"],"notes":[]}
 {"file":"cases.jsonl","id":"mid-line-group-then-sort","lines":["Group by Advisor","Sort by Market value, descending"],"notes":[]}
 {"file":"cases.jsonl","id":"smallest-to-largest","lines":["Sort by Market value, ascending"],"notes":[]}
+{"file":"cases.jsonl","id":"mixed-directions-and","lines":["Sort by Market value, descending; then Unrealized gain, ascending"],"notes":[]}
+{"file":"cases.jsonl","id":"mixed-directions-comma","lines":["Sort by Market value, descending; then Advisor, ascending"],"notes":[]}
 {"file":"mentions-cases.jsonl","id":"dev-1","lines":["Filter Market value above $1,000,000"],"notes":[]}
 {"file":"mentions-cases.jsonl","id":"dev-2","lines":["Filter Registration type to Taxable","Filter Concentration above 10%"],"notes":[]}
 {"file":"mentions-cases.jsonl","id":"dev-3","lines":["Group by Advisor","Sort by Market value, descending"],"notes":[]}

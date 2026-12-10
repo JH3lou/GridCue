@@ -346,6 +346,22 @@ const directionOf = (text: string) => DIRECTIONS.find(([re]) => re.test(unquoted
 /** The last two directions: a size word on its own ("largest accounts", "which advisor is largest"), with no phrase. */
 const SIZE_ALONE = DIRECTIONS.length - 2;
 /**
+ * Every direction a part writes, in the order `directionOf` finds them: each phrase found is blanked before the next is
+ * looked for, so "largest to smallest" is one direction and "weight descending … date ascending" is two.
+ */
+export const directionsIn = (text: string): Array<"asc" | "desc"> => {
+  const found: Array<"asc" | "desc"> = [];
+  let rest = unquoted(text);
+  for (;;) {
+    const hit = DIRECTIONS.map(([re, direction]) => ({ m: re.exec(rest), direction })).find(({ m }) => m !== null);
+    if (!hit?.m) return found;
+    found.push(hit.direction);
+    rest = rest.slice(0, hit.m.index) + " ".repeat(hit.m[0].length) + rest.slice(hit.m.index + hit.m[0].length);
+  }
+};
+/** Whether words say a direction as a phrase ("descending", "largest first"), not a size word on its own ("largest"). */
+const saysDirection = (words: string) => DIRECTIONS.slice(0, SIZE_ALONE).some(([re]) => re.test(words));
+/**
  * Whether a part's direction is read from a size word on its own: "largest accounts", but not "largest first",
  * "largest to smallest" or "descending", which say the order of whatever column they sort. `text` is the part's text
  * with its names blanked, as its direction was read (`withoutNamedSizes`).
@@ -743,6 +759,43 @@ const splitKeep = (part: string): string[] => {
   return keep ? [part.slice(0, offset + keep.index), KEPT + part.slice(offset + keep.index + keep[0].length)] : [part];
 };
 
+/** A sort's verb with "by": "sort by", "ordered by". */
+const SORT_BY = /\b(?:sort|order)(?:ed)?\s+by\b/;
+/**
+ * What joins a sort's levels: a comma, "and", or both. A join starts only at the first space of its run, so a long run
+ * of spaces (blanked quoted text) is read once, not once for each space in it.
+ */
+const LEVEL_JOIN = /(?<!\s)\s*,\s*(?:and\s+)?|(?<!\s)\s+and\s+/g;
+/**
+ * "Sort by weight descending and pickup date ascending": each level says its own direction, so each is its own part,
+ * continuing the sort as "then by pickup date ascending" does. A part holds one direction, so read as one part every
+ * level would take the first. A join splits only when the words on both sides of it say a direction as a phrase, and
+ * the words after it hold no verb: "sort by weight descending and pickup date" stays one part.
+ */
+const splitSortLevels = (part: string): string[] => {
+  const bare = unquoted(part);
+  const verb = SORT_BY.exec(bare);
+  if (!verb) return [part];
+  const from = verb.index + verb[0].length;
+  const joins = [...bare.slice(from).matchAll(LEVEL_JOIN)].map((m) => ({
+    start: from + (m.index ?? 0),
+    end: from + (m.index ?? 0) + m[0].length,
+  }));
+  if (joins.length === 0) return [part];
+  const out: string[] = [];
+  let start = 0;
+  joins.forEach((join, i) => {
+    const before = bare.slice(i === 0 ? 0 : (joins[i - 1]?.end ?? 0), join.start);
+    const after = bare.slice(join.end, joins[i + 1]?.start ?? bare.length);
+    if (!saysDirection(before) || !saysDirection(after) || !NO_VERB.test(after)) return;
+    out.push(part.slice(start, join.start));
+    start = join.end;
+  });
+  if (out.length === 0) return [part];
+  // The levels after the first take the sort's verb as "by …" parts do.
+  return [out[0] as string, ...[...out.slice(1), part.slice(start)].map((p) => (/^by\b/.test(p) ? p : `by ${p}`))];
+};
+
 /** What `normalize` reads dates with (named filters spec, 5.5). */
 export interface NormalizeOptions {
   /** Today in the Calendar's time zone, written like 2026-11-13. Without it, relative forms ("last 90 days") are not read. */
@@ -772,6 +825,7 @@ export const normalize = (raw: string, options?: NormalizeOptions): NormalizedIn
   let levelVerb: string | undefined;
   const parts = splitOutsideQuotes(text)
     .flatMap(splitMidLine)
+    .flatMap(splitSortLevels)
     .map((p) =>
       p
         .trim()
