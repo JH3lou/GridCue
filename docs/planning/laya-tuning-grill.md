@@ -310,3 +310,20 @@ Building the generator raised three questions.
 | 3 | one or for both set of planning docs |
 
 Answer 3 means one PR carries this log, the spec and the plan. The generator and client branches stay unopened. The spec's section 5.2 records answers 1 and 2.
+
+## Facts gathered in Run A (2026-12-10)
+
+Run A measured untuned Laya 0.5.3 (English checkpoint, pinned by hash) on the synthetic dev split, through a keyed laya-serve on loopback. *All verified on the owner's machine unless marked.*
+
+- **Trimming is on (Q6).** Untrimmed dev states have a median of 856 tokens; 90% of questions overflow the English checkpoint's 512 and 62% overflow 1,024. Trimmed, the median is 150 and 14 of 70,733 questions overflow 512, all `lit`. Laya right-truncates without an error, so overflow would have silently changed the questions.
+- **Untuned Laya says yes to almost everything.** Accuracy at GridCue's 0.5 reading is 43% averaged over the 11 question types and 26% pooled over 70,010 labelled questions. Column and role questions score 99% when the answer is yes and 4–21% when it is no, whether or not the request names the column anywhere. On the yes/no-column question it picks "neither" 1.8% of the time when that is the answer. Only the sort direction question does well (96%).
+- **The probabilities still rank.** On a 40-case sample, AUC is 0.86 for role, 0.86 for the family questions and 0.75 for column questions, but the median p on a true "no" is 0.77–0.80. The first fault is the threshold and calibration, with weak separation underneath. This guides where the editor looks first; it does not move the bar.
+- **End to end on 400 dev cases** (provider time limit raised so speed doesn't decide the verdict): untuned Laya gets 11 exact, 328 mismatch, 34 rejected, 20 safe abstentions and 7 unsafe. The Mock Provider gets 225, 125, 21, 19 and 10. Laya mostly fails closed: 278 of its mismatches end `unsupported`.
+- **Speed.** On MPS in mixed precision, with the machine shared, Laya answers 9–12 questions a second; CPU is about 10× slower. A request takes 9.0 s at the median and 25 s at p90, past the Controller's default 8 s provider limit. A 15-minute reserved run fits about 11,000 questions. The harness scores in fp32, which is slower, so split sizes are set from Run B's fp32 baseline.
+- **Setup facts the build now depends on.**
+  - torch 2.15.0 aborts on MPS on macOS 14.5; 2.12.1 works.
+  - Since 0.5.0, `laya.Agent()` with no checkpoint loads a 0.8B decoder instead; every call passes the local checkpoint path.
+  - laya-serve takes at most 64 questions a request, and its default 16 admission slots fill with slow requests and return 503. Run with `LAYA_MAX_CONCURRENT=64` and one warm-up call; the first call on a fresh server took about 5 minutes.
+  - On MPS, a forward pass of 5 or more rows runs in fp16.
+  - The checkpoint's temperature for choices with 11 or more options is invalid and clamped, so those choices are uncalibrated.
+- **A wording slip in today's questions.** `jev.ts` builds "Does The request step …" with a capital T mid-sentence. Jev and Laya both read it. The pilot keeps the question set fixed, so this is noted, not changed.
