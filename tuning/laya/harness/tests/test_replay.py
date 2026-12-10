@@ -42,6 +42,8 @@ NAMED = {
     "sys_modules": "import sys\n" + EMPTY,
     "open": "def edit(weights):\n    open('x')\n    return {}\n",
     "enable": "import torch\nwith torch.enable_grad():\n    pass\n" + EMPTY,
+    "posix_spawn": "import os\nos.posix_spawn('/bin/sh', ['sh'], {})\n" + EMPTY,
+    "spawnlp": "import os\nos.spawnlp(0, 'sh', 'sh')\n" + EMPTY,
 }
 
 #: Refused by the in-process guards, with the source scan turned off to prove them.
@@ -76,6 +78,14 @@ GUARDED = {
     ),
     "closure": "import torch.nn as nn\nnn.modules.module.torch._C._set_grad_enabled.__closure__[0].cell_contents(True)\n" + EMPTY,
     "subprocess": "import subprocess\n" + EMPTY,
+    "os_posix_spawn": "import os\ndef edit(weights):\n    os.posix_spawn('/bin/sh', ['sh', '-c', 'true'], {})\n    return {}\n",
+    "os_posix_spawnp": "import os\ndef edit(weights):\n    os.posix_spawnp('sh', ['sh', '-c', 'true'], {})\n    return {}\n",
+    "posix_posix_spawn": "import posix\ndef edit(weights):\n    posix.posix_spawn('/bin/sh', ['sh', '-c', 'true'], {})\n    return {}\n",
+    "os_spawnl": "import os\ndef edit(weights):\n    os.spawnl(os.P_WAIT, '/bin/sh', 'sh', '-c', 'true')\n    return {}\n",
+    "os_spawnlp": "import os\ndef edit(weights):\n    os.spawnlp(os.P_WAIT, 'sh', 'sh', '-c', 'true')\n    return {}\n",
+    "os_spawnvp": "import os\ndef edit(weights):\n    os.spawnvp(os.P_WAIT, 'sh', ['sh', '-c', 'true'])\n    return {}\n",
+    "os_spawnve": "import os\ndef edit(weights):\n    os.spawnve(os.P_WAIT, '/bin/sh', ['sh', '-c', 'true'], {})\n    return {}\n",
+    "os_execv": "import os\ndef edit(weights):\n    os.execv('/bin/sh', ['sh', '-c', 'true'])\n    return {}\n",
     "open_after_load": "def edit(weights):\n    open('/etc/hosts').read()\n    return {}\n",
     "io_fileio": "import io\ndef edit(weights):\n    io.FileIO('/etc/hosts').read()\n    return {}\n",
     "os_open": "import os\ndef edit(weights):\n    os.open('/etc/hosts', os.O_RDONLY)\n    return {}\n",
@@ -192,6 +202,71 @@ def test_the_os_sandbox_denies_a_blocked_file_even_to_a_c_level_read(tiny_base: 
             scan=False,
         )
     assert failed.value.refused
+
+
+#: Library code the in-process layer doesn't reach: asyncio starts a process through `subprocess` internally.
+SPAWN_VIA_LIBRARY = """
+import asyncio
+
+async def run():
+    child = await asyncio.create_subprocess_exec("/bin/sh", "-c", "true")
+    await child.wait()
+
+def edit(weights):
+    asyncio.run(run())
+    return {}
+"""
+
+#: The in-process layer patches opens, not every call that writes to the disk: `os.mkdir` creates an entry anywhere.
+WRITE_PAST_THE_LAYER = """
+import os
+
+def edit(weights):
+    os.mkdir(TARGET)
+    return {}
+"""
+
+
+def test_the_os_sandbox_stops_a_process_the_in_process_layer_misses(tiny_base: Path, write_script, tmp_path: Path):
+    script = write_script("spawn.py", SPAWN_VIA_LIBRARY)
+    base = tiny_base / "model.safetensors"
+    run_edit(script, base, [], tmp_path / "open" / "out.safetensors", quiet=True, scan=False)
+    with pytest.raises(EditFailed) as failed:
+        run_edit(script, base, [], tmp_path / "sandboxed" / "out.safetensors", quiet=True, os_sandbox=True, scan=False)
+    assert failed.value.refused
+
+
+def test_the_os_sandbox_stops_a_write_outside_the_job_folder_whatever_its_name(tiny_base: Path, write_script, tmp_path: Path):
+    """The old profile let through any path holding `__KMP_REGISTERED_LIB_`, enough to plant a `.pth` file that
+    every later Python start runs."""
+    base = tiny_base / "model.safetensors"
+    open_target = tmp_path / "unsandboxed" / "zz__KMP_REGISTERED_LIB_.pth"
+    open_target.parent.mkdir()
+    opened = write_script("plant-open.py", WRITE_PAST_THE_LAYER.replace("TARGET", repr(str(open_target))))
+    run_edit(opened, base, [], tmp_path / "open" / "out.safetensors", quiet=True, scan=False)
+    assert open_target.exists()  # the in-process layer alone doesn't stop it
+
+    target = tmp_path / "zz__KMP_REGISTERED_LIB_.pth"
+    planted = write_script("plant.py", WRITE_PAST_THE_LAYER.replace("TARGET", repr(str(target))))
+    with pytest.raises(EditFailed) as failed:
+        run_edit(planted, base, [], tmp_path / "sandboxed" / "out.safetensors", quiet=True, os_sandbox=True, scan=False)
+    assert failed.value.refused
+    assert not target.exists()
+
+
+def test_the_sandbox_profile_allows_no_write_by_name_and_no_other_program(tmp_path: Path):
+    import sys
+
+    from laya_harness.replay import REPO, interpreter_paths, sandbox_profile
+
+    profile = sandbox_profile(tmp_path / "job", [tmp_path / "sealed"])
+    assert "regex" not in profile and "KMP" not in profile
+    assert "(deny process-exec*)" in profile
+    allowed_exec = profile.split("(allow process-exec", 1)[1]
+    assert "/bin/sh" not in allowed_exec and sys.executable in allowed_exec
+    assert set(interpreter_paths()) >= {sys.executable}
+    for path in (REPO, Path(sys.prefix)):
+        assert f'(subpath "{path.resolve()}")' in profile.split("(deny file-write*", 2)[2]
 
 
 def test_the_script_runs_in_an_empty_folder_of_its_own(tiny_base: Path, write_script, tmp_path: Path):

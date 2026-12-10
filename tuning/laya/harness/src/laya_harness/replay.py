@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -93,21 +94,48 @@ def stack_id(scripts: Sequence[Path]) -> str:
     return h.hexdigest()
 
 
+def _esc(text: str) -> str:
+    return text.replace("\\", "\\\\").replace('"', '\\"')
+
+
 def _sb(path: Path) -> str:
-    real = str(path.resolve())
-    return real.replace("\\", "\\\\").replace('"', '\\"')
+    return _esc(str(path.resolve()))
 
 
-def sandbox_profile(job_dir: Path, blocked: Sequence[Path]) -> str:
-    """The ``sandbox-exec`` profile for one edit: no reads of the blocked paths, no writes outside the job folder,
-    no network."""
+#: The GridCue checkout that holds this harness, and the interpreter's environment: an edit may write to neither.
+REPO = Path(__file__).resolve().parents[5]
+
+
+def interpreter_paths() -> list[str]:
+    """The executables ``sandbox-exec`` must be allowed to start: the venv's ``python``, the interpreter it links to,
+    and, for a framework build such as Homebrew's, the ``Python.app`` binary that interpreter re-executes. Nothing
+    else may be executed."""
+    paths = {sys.executable, os.path.realpath(sys.executable)}
+    real = Path(os.path.realpath(sys.executable))
+    app = real.parent.parent / "Resources" / "Python.app" / "Contents" / "MacOS" / "Python"
+    if app.exists():
+        paths |= {str(app), os.path.realpath(app)}
+    return sorted(paths)
+
+
+def sandbox_profile(job_dir: Path, blocked: Sequence[Path], no_write: Sequence[Path] | None = None) -> str:
+    """The ``sandbox-exec`` profile for one edit:
+    - no reads of the blocked paths;
+    - no writes outside the job folder, and none at all to the repository or the interpreter's environment, whose
+      ``.pth`` files run at every Python start;
+    - no executing anything but the interpreter itself;
+    - no network."""
     reads = " ".join(f'(subpath "{_sb(p)}")' if not p.is_file() else f'(literal "{_sb(p)}")' for p in blocked)
+    protected = no_write if no_write is not None else [REPO, Path(sys.prefix), Path(sys.base_prefix)]
     lines = ["(version 1)", "(allow default)", "(deny network*)"]
     if reads:
         lines.append(f"(deny file-read* {reads})")
     lines += [
         "(deny file-write*)",
-        f'(allow file-write* (subpath "{_sb(job_dir)}") (literal "/dev/null") (regex #"__KMP_REGISTERED_LIB_"))',
+        f'(allow file-write* (subpath "{_sb(job_dir)}") (literal "/dev/null"))',
+        f"(deny file-write* {' '.join(f'(subpath {chr(34)}{_sb(p)}{chr(34)})' for p in protected)})",
+        "(deny process-exec*)",
+        f"(allow process-exec {' '.join(f'(literal {chr(34)}{_esc(p)}{chr(34)})' for p in interpreter_paths())})",
     ]
     return "\n".join(lines)
 

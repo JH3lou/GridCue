@@ -6,12 +6,19 @@ replaces, by name, each with its original shape and dtype. Only that return valu
 
 **What enforces what.** Be clear about which guard is a wall and which is a guardrail.
 
-- *Data*: the gate runs this process under macOS ``sandbox-exec``, an OS sandbox. It denies reads of the sealed
-  directory, the evals, fixtures, grammar B, the held-out family and the repository's history. It also denies writes
-  outside the job's own folder, and all network access. That is a wall. In the editor's practice runs, Claude Code's
-  sandbox does the same job. In-process, once the weights are loaded, every Python file open (``open``, ``io.open``,
-  ``io.FileIO``, ``os.open``, ``posix.open``, directory listings) is refused too. The process starts in an empty
-  folder.
+- *Data and the machine*: the gate runs this process under macOS ``sandbox-exec``, an OS sandbox, and that is the
+  wall. It denies:
+  - reads of the sealed directory, the evals, fixtures, grammar B, the held-out family and the repository's history;
+  - writes outside the job's own folder, and any write at all to the repository or the interpreter's environment;
+  - executing anything but the interpreter itself;
+  - all network access.
+
+  In the editor's practice runs, Claude Code's sandbox is the wall. The process starts in an empty folder.
+- *A second layer, in process*: once the weights are loaded, the common ways to open a file or start a process are
+  replaced with refusals. That covers ``open``, ``io.open``, ``io.FileIO``, ``os.open``, ``posix.open``, listings,
+  ``system``, ``fork``, the ``exec`` family and every ``spawn`` and ``posix_spawn`` variant. It is not complete: library
+  code that took a reference to ``open`` when it was imported (``tokenize.open``, say) still opens files. File reads
+  are walled by the OS sandbox, not by this layer.
 - *Gradients*: no OS mechanism can stop arithmetic, so the gradient rule is a guardrail plus the audit. In process:
   - the script's source is scanned and refused if it names gradient machinery or the usual escape hatches
     (``__import__``, ``exec``, ``getattr``, ``sys``, ``gc``, ...);
@@ -103,6 +110,30 @@ FORBIDDEN_NAMES = {
     "subprocess",
     "ctypes",
     "_io",
+    "posix",
+    "system",
+    "popen",
+    "fork",
+    "forkpty",
+    "execl",
+    "execle",
+    "execlp",
+    "execlpe",
+    "execv",
+    "execve",
+    "execvp",
+    "execvpe",
+    "spawn",
+    "spawnl",
+    "spawnle",
+    "spawnlp",
+    "spawnlpe",
+    "spawnv",
+    "spawnve",
+    "spawnvp",
+    "spawnvpe",
+    "posix_spawn",
+    "posix_spawnp",
     "__traceback__",
     "tb_frame",
     "tb_next",
@@ -114,6 +145,34 @@ FORBIDDEN_NAMES = {
     "cr_frame",
     "ag_frame",
 }
+
+
+#: Every call that starts a process: a child would run outside every in-process guard.
+PROCESS_CALLS = (
+    "system",
+    "popen",
+    "fork",
+    "forkpty",
+    "execl",
+    "execle",
+    "execlp",
+    "execlpe",
+    "execv",
+    "execve",
+    "execvp",
+    "execvpe",
+    "spawn",
+    "spawnl",
+    "spawnle",
+    "spawnlp",
+    "spawnlpe",
+    "spawnv",
+    "spawnve",
+    "spawnvp",
+    "spawnvpe",
+    "posix_spawn",
+    "posix_spawnp",
+)
 
 
 class Refused(Exception):
@@ -275,11 +334,11 @@ def install_file_guards() -> None:
     _io.open_code = library_open_code
     os.open = _refuse_file
     posix.open = _refuse_file
-    for name in ("listdir", "scandir", "system", "popen", "fork", "forkpty", "execv", "execve", "execvp", "spawnv"):
+    for name in ("listdir", "scandir", *PROCESS_CALLS):
         if hasattr(os, name):
             setattr(os, name, _refuse_file)
     # `posix.listdir` and `posix.scandir` stay: the import system lists library folders with them.
-    for name in ("system", "fork", "forkpty", "execv", "execve"):
+    for name in PROCESS_CALLS:
         if hasattr(posix, name):
             setattr(posix, name, _refuse_file)
 
