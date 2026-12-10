@@ -4,6 +4,13 @@ Laya is ``laya.Agent``: a ModernBERT encoder with a decision head (``laya.common
 names a local checkpoint directory and passes ``vegaml=False``, because since laya 0.5.0 an ``Agent()`` that names no
 checkpoint loads a different engine (vegaml). Hugging Face is put offline before laya is imported, so a load never
 downloads anything: a checkpoint without its ``tokenizer/`` or ``encoder/`` fails instead of fetching them.
+
+The base weights are pinned: every load checks ``model.safetensors`` against the SHA-256 in the lead's config.
+
+Laya runs in one precision, fp32, everywhere. On its own, laya autocasts to fp16 on MPS once a forward pass holds five
+questions or more (``LAYA_MPS_AMP_MIN_ROWS``), so the batch size would change the answers. ``load_agent`` turns
+autocast off and checks it, and ``check_precision`` checks again after every case, so laya's own switch after repeated
+autocast failures can never be in play.
 """
 
 from __future__ import annotations
@@ -45,13 +52,56 @@ def check_checkpoint(directory: Path) -> None:
         raise FileNotFoundError(f"The checkpoint directory lacks {', '.join(missing)}: nothing is downloaded.")
 
 
-def load_agent(directory: Path, device: str | None = None) -> Any:
-    """A ``laya.Agent`` on the checkpoint in ``directory``, on MPS when it is there and on CPU otherwise."""
+PRECISION = "fp32"
+
+
+class BaseMismatch(Exception):
+    """The base weights aren't the pinned ones."""
+
+
+def file_sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def check_base(directory: Path, expected_sha256: str | None) -> Path:
+    """The base weights file, after checking it against the pinned hash. Refuses an unpinned base."""
+    weights = directory / WEIGHTS
+    if not expected_sha256:
+        raise BaseMismatch("The base weights aren't pinned: the lead's config holds no baseSha256.")
+    if file_sha256(weights) != expected_sha256:
+        raise BaseMismatch("The base weights don't match the pinned hash.")
+    return weights
+
+
+def check_precision(agent: Any) -> None:
+    """Raises unless every forward pass of ``agent`` runs in fp32, whatever its number of questions."""
+    import torch
+
+    if agent.amp_enabled or any(agent.dtype_for(rows) != torch.float32 for rows in (1, 5, 64, 1 << 20)):
+        raise RuntimeError("Laya would autocast: the harness runs fp32 only.")
+    if any(p.dtype != torch.float32 for p in agent.model.parameters()):
+        raise RuntimeError("Laya's weights aren't all fp32.")
+
+
+def load_agent(directory: Path, expected_sha256: str | None, device: str | None = None) -> Any:
+    """A ``laya.Agent`` on the pinned checkpoint in ``directory``, in fp32, on MPS when it is there and on CPU
+    otherwise."""
+    import torch
+
     check_checkpoint(directory)
+    check_base(directory, expected_sha256)
     from laya.agent import Agent
 
     agent = Agent(str(directory), device=pick_device(device), vegaml=False)
-    agent.model.eval()
+    agent.amp_enabled = False
+    agent.dtype = torch.float32
+    agent.mps_amp_min_rows = 1 << 30
+    agent.model.float().eval()
+    check_precision(agent)
     return agent
 
 

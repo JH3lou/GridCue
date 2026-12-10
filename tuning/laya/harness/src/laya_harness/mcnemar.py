@@ -1,10 +1,9 @@
 """McNemar's test between two weight states on the same questions (pilot spec 5.4 and 6).
 
-Only the discordant questions count: ``b`` is right under A and wrong under B, ``c`` the other way. Under the null
-hypothesis each discordant question is a fair coin, so with ``n = b + c`` the exact two-sided p-value is
-``min(1, 2 * P(X <= min(b, c)))`` for ``X ~ Binomial(n, 1/2)``. The exact test is used while ``n`` is below
-``EXACT_BELOW``; above it, the chi-square statistic with continuity correction, ``(|b - c| - 1)^2 / n`` on one degree
-of freedom, is close enough and cheap.
+Only the discordant questions count: ``a_only`` are right under A and wrong under B, ``b_only`` the other way. Under the
+null hypothesis each discordant question is a fair coin, so with ``n = a_only + b_only`` the two-sided p-value is
+``min(1, 2 * P(X <= min(a_only, b_only)))`` for ``X ~ Binomial(n, 1/2)``. It is always the exact binomial, summed in log
+space so it stays exact and finite for any ``n``: the stop rule's p < 0.01 must not depend on an approximation.
 """
 
 from __future__ import annotations
@@ -12,8 +11,6 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping
 from dataclasses import dataclass
-
-EXACT_BELOW = 50
 
 
 @dataclass(frozen=True)
@@ -25,8 +22,6 @@ class McNemar:
     a_only: int
     #: Right under B, wrong under A.
     b_only: int
-    method: str
-    statistic: float | None
     p: float
 
     def summary(self) -> dict[str, object]:
@@ -36,8 +31,7 @@ class McNemar:
             "bothWrong": self.both_wrong,
             "aOnly": self.a_only,
             "bOnly": self.b_only,
-            "method": self.method,
-            "statistic": None if self.statistic is None else round(self.statistic, 6),
+            "method": "exact binomial",
             "p": self.p,
         }
 
@@ -48,23 +42,13 @@ def exact_p(b: int, c: int) -> float:
     if n == 0:
         return 1.0
     k = min(b, c)
-    # Sum in log space so large n doesn't underflow.
     logs = [math.lgamma(n + 1) - math.lgamma(i + 1) - math.lgamma(n - i + 1) - n * math.log(2) for i in range(k + 1)]
     top = max(logs)
-    tail = math.exp(top) * sum(math.exp(x - top) for x in logs)
-    return min(1.0, 2 * tail)
+    log_tail = top + math.log(math.fsum(math.exp(x - top) for x in logs))
+    return min(1.0, math.exp(log_tail + math.log(2)))
 
 
-def chi_square_p(b: int, c: int) -> tuple[float, float]:
-    """The continuity-corrected statistic and its p-value on one degree of freedom."""
-    n = b + c
-    if n == 0:
-        return 0.0, 1.0
-    stat = (abs(b - c) - 1) ** 2 / n if abs(b - c) >= 1 else 0.0
-    return stat, math.erfc(math.sqrt(stat / 2))
-
-
-def mcnemar(a: Mapping[str, bool], b: Mapping[str, bool], exact_below: int = EXACT_BELOW) -> McNemar:
+def mcnemar(a: Mapping[str, bool], b: Mapping[str, bool]) -> McNemar:
     """Paired test of two states' right and wrong answers. Both must cover exactly the same questions."""
     if set(a) != set(b):
         raise ValueError("The two states were scored on different questions: McNemar's test needs the same ones.")
@@ -79,8 +63,4 @@ def mcnemar(a: Mapping[str, bool], b: Mapping[str, bool], exact_below: int = EXA
             a_only += 1
         else:
             b_only += 1
-    n = a_only + b_only
-    if n < exact_below:
-        return McNemar(len(a), both_right, both_wrong, a_only, b_only, "exact", None, exact_p(a_only, b_only))
-    stat, p = chi_square_p(a_only, b_only)
-    return McNemar(len(a), both_right, both_wrong, a_only, b_only, "chi-square", stat, p)
+    return McNemar(len(a), both_right, both_wrong, a_only, b_only, exact_p(a_only, b_only))

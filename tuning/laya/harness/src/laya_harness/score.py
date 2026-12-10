@@ -10,8 +10,11 @@ A ``noul`` is right when ``p > 0.5`` on the gold side (``p > 0.5`` for true, ``p
 its argmax is the gold option. Questions without a label are skipped and counted. A question Laya could not answer
 (its options don't fit the token budget, for example) counts as wrong, and is counted too.
 
-The headline is the **macro** accuracy, the mean of the per-type accuracies, so the many easy "no" answers to ``f`` and
-``col`` questions can't hide the rest. Pooled accuracy, per-type accuracy, the Brier score and ECE come with it.
+The headline is the **macro** accuracy, the mean of the per-type accuracies over the eleven types of spec 5.4
+(``QUESTION_TYPES``), so the many easy "no" answers to ``f`` and ``col`` questions can't hide the rest. A type with no
+scored question is reported as missing, never silently dropped. Questions of any other type (``is``, from an opt-in
+signal the pilot leaves off) are counted apart and scored in nothing. Pooled accuracy, per-type accuracy, the Brier
+score and ECE come with it, over the same eleven types.
 
 Brier is the multi-category score: the sum over a question's options of ``(p - y)^2``, so 0 is perfect and 2 the worst;
 a ``noul`` has the two options ``[false, true]``. ECE uses 15 equal-width bins of the chosen option's probability.
@@ -19,14 +22,17 @@ a ``noul`` has the two options ``[false, true]``. ECE uses 15 equal-width bins o
 
 from __future__ import annotations
 
-from collections import Counter, defaultdict
+from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from .load import QuestionCase
+from .load import QuestionCase, check_precision
 
 ECE_BINS = 15
+
+#: The question types macro accuracy averages over (spec 5.4). The protocol record holds this list.
+QUESTION_TYPES = ("f", "col", "val", "bool", "role", "kind", "adds", "dir", "lit", "reading", "outer")
 
 
 def _chunks(items: list[str], size: int) -> Iterable[list[str]]:
@@ -46,18 +52,20 @@ def _wire(answer: Mapping[str, Any]) -> dict[str, Any]:
 class CaseAnswers:
     index: int
     answers: dict[str, dict[str, Any]] = field(default_factory=dict)
-    #: Questions Laya refused (a ``ValueError`` from its own checks). ``laya-serve`` would fail the whole request.
+    #: Questions Laya refused (a ``ValueError`` from its own checks, such as options past the token budget).
+    #: ``laya-serve`` would answer such a request with an error, and the bridge replays it as one.
     failed: list[str] = field(default_factory=list)
 
     def to_json(self) -> dict[str, Any]:
         out: dict[str, Any] = {"index": self.index, "answers": self.answers}
         if self.failed:
-            out["failed"] = True
+            out["refused"] = list(self.failed)
         return out
 
 
 def answer_case(agent: Any, case: QuestionCase, batch_size: int = 64) -> CaseAnswers:
-    """Laya's answers to every question of a case, ``batch_size`` questions to a forward pass."""
+    """Laya's answers to every question of a case, ``batch_size`` questions to a forward pass, in fp32."""
+    check_precision(agent)
     out = CaseAnswers(index=case.index)
     for request in case.requests:
         ids = list(request.questions)
@@ -77,6 +85,7 @@ def answer_case(agent: Any, case: QuestionCase, batch_size: int = 64) -> CaseAns
                 continue
             for qid in chunk:
                 out.answers[qid] = _wire(result["answers"][qid])
+    check_precision(agent)
     return out
 
 
@@ -156,6 +165,10 @@ class Report:
     failed: int
     per_type: dict[str, TypeScore]
     unlabelled_reasons: dict[str, int]
+    #: Types of ``QUESTION_TYPES`` with no scored question, left out of macro accuracy and reported.
+    missing_types: list[str]
+    #: Questions of types outside ``QUESTION_TYPES``, by type: counted, scored in nothing.
+    other_types: dict[str, int]
     #: ``"<case index>:<question id>"`` -> right, for McNemar's test. Never printed.
     correct: dict[str, bool]
 
@@ -175,6 +188,9 @@ class Report:
             "brier": r(self.brier),
             "ece": r(self.ece),
             "failed": self.failed,
+            "questionTypes": list(QUESTION_TYPES),
+            "missingTypes": list(self.missing_types),
+            "otherTypes": dict(sorted(self.other_types.items())),
             "perType": {
                 t: {
                     "accuracy": r(s.accuracy),
@@ -191,7 +207,8 @@ class Report:
 
 def score(cases: Iterable[QuestionCase], answers: Mapping[int, CaseAnswers | Mapping[str, Any]]) -> Report:
     """Scores answers against the labels. ``answers`` maps a case's index to its answers."""
-    per_type: dict[str, TypeScore] = defaultdict(TypeScore)
+    per_type: dict[str, TypeScore] = {t: TypeScore() for t in QUESTION_TYPES}
+    other: Counter[str] = Counter()
     reasons: Counter[str] = Counter()
     correct: dict[str, bool] = {}
     briers: list[float] = []
@@ -206,6 +223,9 @@ def score(cases: Iterable[QuestionCase], answers: Mapping[int, CaseAnswers | Map
         options = {qid: list(q.get("criteria") or {}) for r in case.requests for qid, q in r.questions.items()}
         for qid, label in case.labels.items():
             questions += 1
+            if label.type not in per_type:
+                other[label.type] += 1
+                continue
             t = per_type[label.type]
             t.asked += 1
             if label.label is None:
@@ -225,6 +245,7 @@ def score(cases: Iterable[QuestionCase], answers: Mapping[int, CaseAnswers | Map
             briers.append(brier(label.form, label.label, answer, options.get(qid, [])))
             pairs.append((confidence(label.form, answer), right))
     accuracies = [s.accuracy for s in per_type.values() if s.accuracy is not None]
+    missing = [t for t in QUESTION_TYPES if per_type[t].scored == 0]
     scored = len(correct)
     return Report(
         cases=n_cases,
@@ -236,7 +257,9 @@ def score(cases: Iterable[QuestionCase], answers: Mapping[int, CaseAnswers | Map
         brier=sum(briers) / len(briers) if briers else None,
         ece=ece(pairs) if pairs else None,
         failed=failed,
-        per_type=dict(per_type),
+        per_type=per_type,
         unlabelled_reasons=dict(reasons),
+        missing_types=missing,
+        other_types=dict(other),
         correct=correct,
     )

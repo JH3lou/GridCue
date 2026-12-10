@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from laya_harness.load import parse_case, read_question_cases
-from laya_harness.score import CaseAnswers, answer_case, ece, score
+from laya_harness.load import BaseMismatch, check_precision, load_agent, parse_case, read_question_cases
+from laya_harness.score import QUESTION_TYPES, CaseAnswers, answer_case, ece, score
 
 STATE = {
     "request": "sort shipments by amount, largest first",
@@ -102,28 +102,68 @@ def test_labels_and_requests_must_name_the_same_questions():
         parse_case(raw)
 
 
-def test_laya_answers_every_question_the_same_way_twice_and_in_any_batch_size(tiny_agent, tmp_path: Path):
+def test_macro_covers_the_eleven_types_and_reports_the_missing_ones():
+    raw = raw_case()
+    raw["requests"][0]["questions"]["c0_is1_0"] = {"type": "noul", "instructions": "Does it mean rows whose region is North?"}
+    raw["labels"]["c0_is1_0"] = {"type": "is", "form": "noul", "label": True}
+    report = score(
+        [parse_case(raw)],
+        {
+            0: answers(
+                c0_f0={"noul": 0.9},
+                c0_col0={"noul": 0.9},
+                c0_dir={"choice": "desc", "probabilities": {"desc": 1.0}},
+                c0_is1_0={"noul": 0.1},
+            )
+        },
+    )
+    assert QUESTION_TYPES == ("f", "col", "val", "bool", "role", "kind", "adds", "dir", "lit", "reading", "outer")
+    # `is` comes from an opt-in signal the pilot leaves off: counted apart, scored in nothing.
+    assert report.other_types == {"is": 1}
+    assert "0:c0_is1_0" not in report.correct
+    assert report.missing_types == ["val", "bool", "role", "kind", "adds", "lit", "reading", "outer"]
+    assert report.macro == pytest.approx((0.5 + 1.0 + 1.0) / 3)
+    summary = report.summary()
+    assert summary["missingTypes"] == report.missing_types and summary["questionTypes"] == list(QUESTION_TYPES)
+    assert set(summary["perType"]) == set(QUESTION_TYPES)
+
+
+def test_laya_answers_every_question_identically_in_any_batch_size(tiny_agent, tmp_path: Path):
     path = tmp_path / "q.jsonl"
     path.write_text("\n".join(json.dumps(raw_case(i)) for i in range(2)) + "\n")
     [case, _] = read_question_cases(path)
-    once = answer_case(tiny_agent, case, batch_size=64)
-    again = answer_case(tiny_agent, case, batch_size=64)
-    one_by_one = answer_case(tiny_agent, case, batch_size=1)
-    assert once.answers == again.answers
-    assert set(once.answers) == set(case.labels)
-    for qid, a in once.answers.items():
-        b = one_by_one.answers[qid]
+    runs = {size: answer_case(tiny_agent, case, batch_size=size).answers for size in (1, 2, 3, 64)}
+    assert set(runs[64]) == set(case.labels)
+    assert runs[1] == runs[2] == runs[3] == runs[64]
+    for a in runs[64].values():
         if "noul" in a:
             assert 0 <= a["noul"] <= 1
-            assert a["noul"] == pytest.approx(b["noul"], abs=1e-3)
         else:
             assert list(a["probabilities"]) == list(DIR)
-            assert sum(a["probabilities"].values()) == pytest.approx(1, abs=1e-3)
             assert a["choice"] == max(a["probabilities"], key=a["probabilities"].get)
-            assert a["choice"] == b["choice"]
 
 
-def test_a_question_laya_refuses_is_failed_and_the_rest_are_answered(tiny_agent):
+def test_laya_runs_in_fp32_only(tiny_base: Path, tiny_sha: str):
+    import torch
+
+    agent = load_agent(tiny_base, tiny_sha, "cpu")
+    check_precision(agent)
+    assert agent.dtype_for(1) == agent.dtype_for(1 << 20) == torch.float32
+    agent.amp_enabled = True
+    with pytest.raises(RuntimeError, match="fp32"):
+        check_precision(agent)
+    with pytest.raises(RuntimeError, match="fp32"):
+        answer_case(agent, parse_case(raw_case()))
+
+
+def test_a_base_that_is_not_the_pinned_one_does_not_load(tiny_base: Path):
+    with pytest.raises(BaseMismatch, match="don't match"):
+        load_agent(tiny_base, "0" * 64, "cpu")
+    with pytest.raises(BaseMismatch, match="pinned"):
+        load_agent(tiny_base, None, "cpu")
+
+
+def test_a_question_laya_refuses_is_passed_on_and_the_rest_are_answered(tiny_agent):
     raw = raw_case()
     many = {f"opt{i}": f"option number {i} with a long description" for i in range(90)}
     raw["requests"][0]["questions"]["c0_val1"] = {"type": "choice", "instructions": "Which value?", "criteria": many}
@@ -131,24 +171,23 @@ def test_a_question_laya_refuses_is_failed_and_the_rest_are_answered(tiny_agent)
     out = answer_case(tiny_agent, parse_case(raw), batch_size=64)
     assert out.failed == ["c0_val1"]
     assert set(out.answers) == {"c0_f0", "c0_f1", "c0_col0", "c0_dir", "c0_adds"}
-    assert out.to_json()["failed"] is True
+    assert out.to_json()["refused"] == ["c0_val1"]
 
 
-def test_laya_answers_on_mps_where_the_mac_has_it(tiny_base: Path):
-    """torch 2.15.0 aborted on MPS under macOS 14.5 on the first encoder forward; the pinned torch must not."""
+def test_laya_answers_on_mps_where_the_mac_has_it(tiny_base: Path, tiny_sha: str):
+    """torch 2.15.0 aborted on MPS under macOS 14.5 on the first encoder forward; the pinned torch must not. In fp32,
+    MPS and the CPU agree on every pick."""
     import torch
-
-    from laya_harness.load import load_agent
 
     if not torch.backends.mps.is_available():
         pytest.skip("no MPS on this machine")
     case = parse_case(raw_case())
-    on_mps = answer_case(load_agent(tiny_base, "mps"), case)
-    on_cpu = answer_case(load_agent(tiny_base, "cpu"), case)
+    on_mps = answer_case(load_agent(tiny_base, tiny_sha, "mps"), case)
+    on_cpu = answer_case(load_agent(tiny_base, tiny_sha, "cpu"), case)
     assert set(on_mps.answers) == set(on_cpu.answers)
     for qid, a in on_mps.answers.items():
         b = on_cpu.answers[qid]
         if "noul" in a:
-            assert a["noul"] == pytest.approx(b["noul"], abs=2e-2)
+            assert a["noul"] == pytest.approx(b["noul"], abs=1e-3)
         else:
             assert a["choice"] == b["choice"]

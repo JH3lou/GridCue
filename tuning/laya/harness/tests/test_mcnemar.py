@@ -1,28 +1,34 @@
 from __future__ import annotations
 
 import math
+from fractions import Fraction
 
 import pytest
 
-from laya_harness.mcnemar import chi_square_p, exact_p, mcnemar
+from laya_harness.mcnemar import exact_p, mcnemar
 
 
 def binomial_two_sided(b: int, c: int) -> float:
+    """The exact p-value in rational arithmetic, as the reference."""
     n, k = b + c, min(b, c)
-    return min(1.0, 2 * sum(math.comb(n, i) for i in range(k + 1)) / 2**n)
+    tail = Fraction(sum(math.comb(n, i) for i in range(k + 1)), 2**n)
+    return float(min(Fraction(1), 2 * tail))
 
 
-@pytest.mark.parametrize(("b", "c"), [(0, 0), (0, 1), (1, 1), (0, 5), (2, 9), (10, 3), (7, 7), (30, 12)])
-def test_the_exact_p_value_is_the_two_sided_binomial(b: int, c: int):
-    assert exact_p(b, c) == pytest.approx(binomial_two_sided(b, c), rel=1e-12)
+@pytest.mark.parametrize(
+    ("b", "c"),
+    [(0, 0), (0, 1), (1, 1), (0, 5), (2, 9), (10, 3), (7, 7), (30, 12), (40, 20), (300, 240), (2000, 1850), (5, 900)],
+)
+def test_the_p_value_is_the_exact_two_sided_binomial_for_any_count(b: int, c: int):
+    assert exact_p(b, c) == pytest.approx(binomial_two_sided(b, c), rel=1e-9)
 
 
 def test_known_values():
     # Six discordant pairs all one way: 2 * (1/2)^6.
     assert exact_p(0, 6) == pytest.approx(0.03125)
-    stat, p = chi_square_p(30, 10)
-    assert stat == pytest.approx((20 - 1) ** 2 / 40)
-    assert p == pytest.approx(math.erfc(math.sqrt(stat / 2)))
+    # Far in the tail, where an approximation would drift, the value stays positive and exact.
+    tiny = exact_p(5, 900)
+    assert 0 < tiny < 1e-200
 
 
 def test_only_discordant_questions_count():
@@ -30,17 +36,16 @@ def test_only_discordant_questions_count():
     b = {"q1": True, "q2": False, "q3": True, "q4": False, "q5": False}
     result = mcnemar(a, b)
     assert (result.both_right, result.both_wrong, result.a_only, result.b_only) == (1, 1, 2, 1)
-    assert result.method == "exact"
     assert result.p == pytest.approx(binomial_two_sided(2, 1))
+    assert result.summary()["method"] == "exact binomial"
 
 
-def test_many_discordant_questions_use_the_chi_square():
+def test_many_discordant_questions_stay_exact():
     a = {f"q{i}": i < 70 for i in range(100)}
     b = {f"q{i}": i >= 30 for i in range(100)}
     result = mcnemar(a, b)
-    assert result.method == "chi-square"
     assert result.a_only == 30 and result.b_only == 30
-    assert result.p == pytest.approx(1.0)
+    assert result.p == pytest.approx(binomial_two_sided(30, 30))
 
 
 def test_states_scored_on_different_questions_are_refused():
