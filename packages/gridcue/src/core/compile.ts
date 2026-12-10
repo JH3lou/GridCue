@@ -2621,6 +2621,30 @@ export const compile = (c: CompileInput): ViewPlan => {
             COLUMN_FAMILIES[family]?.every((cap) => col.capabilities.includes(cap)),
           );
           if (answered) note(answerKey, answered.id, 1, "user");
+          // A name several columns share ("available cash" for Available Cash $ and Available Cash %) is ambiguous
+          // however sure the provider is of one of them: the part asks which, as it does when the provider picks none.
+          // A column the User named in full ("available cash $") is theirs (live real-Host fix).
+          const said = ` ${nameKey(clause.text)} `;
+          const shared = answered
+            ? undefined
+            : cols
+                .filter((col) => !mentionedColumns.includes(col.id))
+                .flatMap((col) => [col.label, ...(col.aliases ?? [])].map((name) => nameKey(name)))
+                .filter((name) => name && said.includes(` ${name} `))
+                .map((name) => ({
+                  name,
+                  sharing: columnsNamed(name).filter((col) => COLUMN_FAMILIES[family]?.every((cap) => col.capabilities.includes(cap))),
+                }))
+                .find(({ sharing }) => sharing.length > 1 && !sharing.some((col) => mentionedColumns.includes(col.id)));
+          if (shared) {
+            clarifications.push({
+              id: answerKey,
+              prompt: `“${shared.name}” could mean ${shared.sharing.map((col) => col.label).join(" or ")}. Which column should be ${COLUMN_WORD[family]}?`,
+              options: shared.sharing.map((col) => ({ id: col.id, label: col.label })),
+              required: true,
+            });
+            continue;
+          }
           // A provider's own term wins. Core names one only when no "Did you mean …?" is pending here and the
           // Clause named nothing it recognised: it never calls a Host-declared name unknown.
           const pending = clarifications.some((q) => q.id.startsWith(`${key}.column.`));
