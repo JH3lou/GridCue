@@ -46,7 +46,7 @@ Every `confidence` is a probability from 0 to 1. A `Pick` is `{ id, confidence }
 | --- | --- | --- |
 | `clauseIndex` | `number` | The part's `index` |
 | `families` | `Pick[]` | Scores for the change types in `candidates.families` |
-| `columns` | `Pick[]` | Columns the part refers to, in the order they are mentioned |
+| `columns` | `Pick[]` | Columns the part refers to, in the order they are mentioned. GridCue orders sort and group levels, and shown columns, by where each column's label, alias or entity word sits in the part. Only when it can't find one of them does it keep Mentions first, then this order |
 | `values` | `{ columnId, valueId, confidence }[]` | Approved enum value IDs, or `"true"` / `"false"` for boolean columns |
 | `unmatchedTerms` | `string[]` | Phrases that look like column names but match no candidate. GridCue quotes the first one in a Clarification ("There's no column called …") and never guesses at it |
 
