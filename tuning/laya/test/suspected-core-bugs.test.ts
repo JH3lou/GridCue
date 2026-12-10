@@ -9,8 +9,9 @@ import { notRequestGold, operationsGold, rendered, span } from "./fixture";
 /**
  * Suspected GridCue bugs: wrong views that any provider would cause, found by the oracle check. Each is one minimal
  * case, run with the oracle provider (every question answered from its label) on a small hand-built schema, and
- * asserts what GridCue should do. A case that still shows the bug is `it.fails`: the owner decides on a fix, and the day
- * GridCue is fixed its test fails and `.fails` comes off. A case that no longer shows it is a plain `it`.
+ * asserts what GridCue should do. A case that still shows the bug is `it.fails`. Each bug is fixed on `main` in its own
+ * `fix(core)` PR, outside the pilot (owner, 2026-12-10). The day the pinned GridCue has a fix, its test fails, `.fails`
+ * comes off, and any gold exclusion the bug caused comes out too.
  */
 
 const DRAWN: DrawnSchema = {

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import type { LabelledQuestion } from "../src/labeller";
+import { type LabelledQuestion, OUTSIDE_THE_BAR } from "../src/labeller";
 import { describeMiss, type OracleResult, type OracleSummary, oracleAnswer, runOracle, summarize } from "../src/oracle";
 import { devCases } from "../src/splits";
 import { DRAWN, operationsGold, rendered, span } from "./fixture";
@@ -98,14 +98,13 @@ describe("the oracle check on 200 cases", () => {
     expect(summary.exactShare).toBeGreaterThanOrEqual(0.95);
   });
 
-  it("leaves at most 10% of each question type unlabelled, not counting premise-false and no-option nulls, which wait on the owner (spec 9)", () => {
+  it("leaves at most 10% of each question type unlabelled, not counting questions with no true answer (spec 9)", () => {
     for (const [type, t] of Object.entries(summary.unlabelled)) {
-      // PENDING OWNER DECISION on questions with no true answer. An `adds` question about a part that neither sorts nor
-      // groups ("if it sorts or groups, does it add a level?") is null with `premise-false`, and a `kind` question about
-      // a pin, total, density or count, which none of its options describes, is null with `no-option`. Whether such
-      // questions get a label waits on the owner. Until then the null rule stays and the bar counts every other reason.
-      const pending = (t.reasons["premise-false"] ?? 0) + (t.reasons["no-option"] ?? 0);
-      expect((t.unlabelled - pending) / Math.max(t.asked, 1), type).toBeLessThanOrEqual(0.1);
+      // An `adds` question about a part that neither sorts nor groups ("if it sorts or groups, does it add a level?") is
+      // null with `premise-false`, and a `kind` question about a pin, total, density or count, which none of its options
+      // describes, is null with `no-option`. Neither has a true answer, so neither counts toward the bar.
+      const outside = OUTSIDE_THE_BAR.reduce((n, r) => n + (t.reasons[r] ?? 0), 0);
+      expect((t.unlabelled - outside) / Math.max(t.asked, 1), type).toBeLessThanOrEqual(0.1);
     }
   });
 });
