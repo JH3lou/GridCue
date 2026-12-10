@@ -7,19 +7,80 @@ import { AskBar, type Suggestion } from "@/components/demo/ask-bar";
 import { useWealthDemo } from "@/components/demo/use-wealth-demo";
 import { WealthTable } from "@/components/demo/wealth-table";
 import { baseOptions } from "@/lib/layout.shared";
+import { pageMeta, siteOrigin } from "@/lib/seo";
 import { gitConfig } from "@/lib/shared";
 import type { Route } from "./+types/home";
 
+const DESCRIPTION =
+  "Ask your data a question in plain language. GridCue turns it into a previewed, undoable filter, sort, group or column change on your table. Open source.";
+
+// Worded the way people search. The same list renders on the page and in the structured data, so they never differ.
+const FAQ = [
+  {
+    q: "Can I ask a data table a question in plain English?",
+    a: "Yes. Type or dictate what you want to see, such as “taxable accounts over $1M, grouped by advisor, biggest first”. GridCue answers by arranging the view: it filters, sorts, groups and totals the rows so the answer is on screen. It doesn't write a reply in prose.",
+  },
+  {
+    q: "How do I add natural language search to a data grid?",
+    a: "Install gridcue, describe your columns, and add the command bar to the table you already have. It works with TanStack Table, AG Grid Community, any array of rows, and rows your server fetches. The quick start takes five minutes on the Mock Provider, with no API key.",
+  },
+  {
+    q: "Can natural language configure a table's filters, sorting, grouping and columns?",
+    a: "Yes. One request can filter, sort, group, add totals, show, hide, reorder or pin columns, change density, or reset the view. GridCue shows every change before it happens, applies all of them or none, and one click undoes them.",
+  },
+  {
+    q: "What happens when a request is ambiguous?",
+    a: "GridCue asks one focused question, such as which column you meant, or declines. It never guesses a view that merely looks plausible.",
+  },
+  {
+    q: "Is my data sent to an AI model?",
+    a: "Not your rows. A model sees the request, the columns your app exposes, the current view, and values your app approves. Calls go through your own server, so the API key never reaches the browser.",
+  },
+  {
+    q: "Can it change or delete my data?",
+    a: "No. GridCue only changes the view. A request to edit a record, place a trade or export data is refused.",
+  },
+  {
+    q: "Is GridCue free?",
+    a: "Yes. It's open source under the MIT license. It's built for TypeSafe's Jev model, and you can plug in your own provider.",
+  },
+];
+
+const STRUCTURED_DATA = {
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "WebSite", name: "GridCue", url: siteOrigin },
+    {
+      "@type": "SoftwareSourceCode",
+      name: "GridCue",
+      description: DESCRIPTION,
+      url: siteOrigin,
+      codeRepository: `https://github.com/${gitConfig.user}/${gitConfig.repo}`,
+      license: "https://opensource.org/licenses/MIT",
+      programmingLanguage: "TypeScript",
+      keywords: [
+        "natural language data grid",
+        "ask your data a question",
+        "natural language data search",
+        "natural language table filtering",
+        "natural language table configuration",
+        "plain language filter, sort and group",
+        "React data grid",
+        "TanStack Table",
+        "AG Grid",
+      ],
+    },
+    {
+      "@type": "FAQPage",
+      mainEntity: FAQ.map(({ q, a }) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })),
+    },
+  ],
+};
+
 export function meta(_: Route.MetaArgs) {
-  const title = "GridCue: ask your data grid in plain language";
-  const description =
-    "Use natural language to get insights from complicated data, dense grids and tables. GridCue previews every view change and never touches your data. Open source, MIT.";
   return [
-    { title },
-    { name: "description", content: description },
-    { property: "og:title", content: title },
-    { property: "og:description", content: description },
-    { property: "og:url", content: "https://gridcue.dev" },
+    ...pageMeta({ title: "GridCue: natural language for data grids and tables", description: DESCRIPTION, path: "/" }),
+    { "script:ld+json": STRUCTURED_DATA },
   ];
 }
 
@@ -287,6 +348,21 @@ function QuickStart() {
   );
 }
 
+function Questions() {
+  return (
+    <Section id="questions" eyebrow="Questions" title="Asking a data grid questions in plain language">
+      <div className="grid gap-x-10 gap-y-8 sm:grid-cols-2">
+        {FAQ.map(({ q, a }) => (
+          <div key={q} className="grid content-start gap-2">
+            <h3 className="font-semibold text-pretty">{q}</h3>
+            <p className="text-muted-foreground text-sm leading-relaxed text-pretty">{a}</p>
+          </div>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
 function Footer() {
   return (
     <footer className="border-t">
@@ -323,6 +399,7 @@ export default function Home() {
         <Neutral />
         <Domain />
         <QuickStart />
+        <Questions />
       </div>
       <Footer />
     </HomeLayout>

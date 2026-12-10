@@ -1,9 +1,10 @@
 import { HomeLayout } from "fumadocs-ui/layouts/home";
 import { baseOptions } from "@/lib/layout.shared";
+import { pageMeta } from "@/lib/seo";
 import type { Route } from "./+types/blog";
 
 export function meta(_: Route.MetaArgs) {
-  return [{ title: "Blog · GridCue" }, { name: "description", content: "Notes on building GridCue." }];
+  return pageMeta({ title: "Blog · GridCue", description: "Notes on building GridCue.", path: "/blog" });
 }
 
 // Reserved for the launch post, "Why we don't let the model write the filter" (product brief §6).

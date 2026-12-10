@@ -4,6 +4,7 @@ import { DocsBody, DocsDescription, DocsPage, DocsTitle, MarkdownCopyButton, Vie
 import { use } from "react";
 import { useMDXComponents } from "@/components/mdx";
 import { baseOptions } from "@/lib/layout.shared";
+import { pageMeta } from "@/lib/seo";
 import { getPageMarkdownUrl, gitConfig } from "@/lib/shared";
 import { docs, source } from "@/lib/source";
 import type { Route } from "./+types/docs";
@@ -15,9 +16,22 @@ export async function loader({ params }: Route.LoaderArgs) {
 
   return {
     path: page.path,
+    url: page.url,
+    title: page.data.title,
+    description: page.data.description,
     markdownUrl: getPageMarkdownUrl(page).url,
     pageTree: await source.serializePageTree(source.getPageTree()),
   };
+}
+
+// One title and description per page. Rendering them inside the page as well left the root's generic title first.
+export function meta({ loaderData }: Route.MetaArgs) {
+  if (!loaderData) return [{ title: "Docs · GridCue" }];
+  return pageMeta({
+    title: `${loaderData.title} · GridCue`,
+    description: loaderData.description ?? "GridCue developer docs.",
+    path: loaderData.url,
+  });
 }
 
 function Content({ path, markdownUrl }: { path: string; markdownUrl: string }) {
@@ -30,8 +44,6 @@ function Content({ path, markdownUrl }: { path: string; markdownUrl: string }) {
 
   return (
     <DocsPage toc={toc} full={page.full}>
-      <title>{page.title}</title>
-      <meta name="description" content={page.description} />
       <DocsTitle>{page.title}</DocsTitle>
       <DocsDescription>{page.description}</DocsDescription>
       <div className="flex flex-row gap-2 items-center border-b -mt-4 pb-6">
