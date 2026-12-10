@@ -163,9 +163,6 @@ export const matchMentions = (
   const columnEntries = unambiguous(columns.map((c) => ({ item: c, key: c.id, names: withBare([c.label, ...(c.aliases ?? [])]) })));
   const columnNames = new Set(columnEntries.flatMap((e) => e.names.map(nameKey)));
   return clauses.flatMap((clause) => {
-    // Values first, masked out, so "Roth IRA" is not also read as a column name. Quoted text is a value as written
-    // (`advisor containing "Northgate"`), never one of the Host's values.
-    const values = findMentions(unquoted(clause.text), valueEntries);
     // A quoted column name in a column slot is still that column ('hide "market value"'). Quoted text anywhere else
     // is a value as written (`advisor containing "custodian"`), never a name.
     const quotedColumns = clause.text.replace(/"([^"]+)"/g, (s, inner: string, at: number) =>
@@ -174,8 +171,22 @@ export const matchMentions = (
         ? s
         : " ".repeat(s.length),
     );
+    // Values first, masked out, so "Roth IRA" is not also read as a column name. Quoted text is a value as written
+    // (`advisor containing "Northgate"`), never one of the Host's values. The longer name still wins, as within each
+    // list: a value's name inside a longer column name ("border" in "border flag") is the column's.
+    const valueHits = findMentions(unquoted(clause.text), valueEntries);
+    const unmasked = valueHits.length > 0 ? findMentions(quotedColumns, columnEntries) : [];
+    const values = valueHits.filter(
+      (v) => !unmasked.some((col) => col.start < v.end && v.start < col.end && col.end - col.start > v.end - v.start),
+    );
     const masked = values.reduce((t, h) => t.slice(0, h.start) + " ".repeat(h.end - h.start) + t.slice(h.end), quotedColumns);
-    const cols = findMentions(masked, columnEntries);
+    // With no value left to mask, the columns are the ones already found, if any were looked for.
+    const cols =
+      values.length > 0
+        ? findMentions(masked, columnEntries)
+        : valueHits.length > 0
+          ? unmasked
+          : findMentions(quotedColumns, columnEntries);
     const all: TextMatch<unknown>[] = [...values, ...cols];
     // A negation covers a list of values of the same column: "not at Northgate or Harborline".
     const negatedHits = new Set<TextMatch<unknown>>();

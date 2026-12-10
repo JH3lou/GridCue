@@ -38,7 +38,7 @@ columns: {
 },
 ```
 
-A column or value named by one of its labels or aliases is a **Mention**. Deterministic code finds Mentions before any provider is asked. A named value counts as certain; a named column does too, unless the provider scores it very low. So "sort by rep" works on the Mock Provider as well as on Jev.
+A column or value named by one of its labels or aliases is a **Mention**. Deterministic code finds Mentions before any provider is asked. A named value counts as certain; a named column does too, unless the provider scores it very low. So "sort by rep" works on the Mock Provider as well as on Jev. Where names overlap, the longer one wins: with a value aliased "border" and a column aliased "border flag", "hide border flag" names the column, and "border shipments" the value.
 
 Declare `kind` where it can't be inferred from the data. Currency and percent never can: a number column holding dollars looks like any other number. `description` is a short, approved sentence the provider reads.
 

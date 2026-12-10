@@ -63,9 +63,10 @@ export interface EvalCase {
    * where "group" is part of a value and of a column's label, "form-words" for a schema whose names hold the pin and
    * density form words ("Pin code", "Compact"), "total-names" for a schema whose names hold the totals form words
    * ("Total return", "Sum insured", "Average cost"), "wealth-measure" for the wealth fixture with Market value as its
-   * `defaultMeasure`, "ledger" for the ledger fixture (fixtures/ledger).
+   * `defaultMeasure`, "value-in-name" for a schema where a value's name sits inside a longer column name ("border" in
+   * "border flag"), "ledger" for the ledger fixture (fixtures/ledger).
    */
-  schema?: "dated" | "group-names" | "form-words" | "total-names" | "wealth-measure" | "ledger";
+  schema?: "dated" | "group-names" | "form-words" | "total-names" | "value-in-name" | "wealth-measure" | "ledger";
   /** "no-group" runs on a grid that doesn't list `group.set` (more grids spec, 5.3). */
   grid?: "no-group";
   /**
@@ -254,6 +255,35 @@ const totalNamesOptions: SchemaOptions = {
 };
 
 /**
+ * Shipments where a value's name sits inside a longer column name: "border" is a name of the At customs state, and
+ * "border flag" a name of the Customs hold column. The longer name is the column's, as it is within columns or values.
+ * Its rows are never read: a case judges the plan, not the rows.
+ */
+const valueInNameColumns: ColumnInput[] = [
+  { id: "shipment_number", label: "Shipment number" },
+  { id: "shipment_state", label: "Shipment state" },
+  { id: "customs_hold", label: "Customs hold" },
+  { id: "weight", label: "Weight" },
+];
+const valueInNameOptions: SchemaOptions = {
+  id: "shipments",
+  version: "1",
+  rowNoun: "shipment",
+  columns: {
+    shipment_state: {
+      kind: "enum",
+      enumValues: [
+        { id: "in_transit", label: "In transit" },
+        { id: "at_customs", label: "At customs", aliases: ["border"] },
+        { id: "delivered", label: "Delivered" },
+      ],
+    },
+    customs_hold: { kind: "boolean", aliases: ["border flag"] },
+    weight: { kind: "number" },
+  },
+};
+
+/**
  * Every schema a case can run on, built as a Host would build it: by its name, with its House Terms when the case says
  * `terms`, and with the fixed Calendar of `evals/clock.ts` when it runs at the fixed clock. Each is built once.
  */
@@ -272,12 +302,14 @@ const schemaOf = (name: EvalCase["schema"], terms: boolean, calendar: boolean): 
           ? [formWordsColumns, formWordsOptions]
           : name === "total-names"
             ? [totalNamesColumns, totalNamesOptions]
-            : name === "wealth-measure"
-              ? // The wealth fixture with a `defaultMeasure`: size words alone rank by Market value (ADR 0018).
-                [wealthColumns, { ...wealthSchemaOptions, defaultMeasure: "market_value" }]
-              : name === "ledger"
-                ? [ledgerColumns, { ...ledgerSchemaOptions, ...(terms ? { houseTerms: ledgerHouseTerms } : {}) }]
-                : [wealthColumns, { ...wealthSchemaOptions, ...(terms ? { houseTerms: wealthHouseTerms } : {}) }];
+            : name === "value-in-name"
+              ? [valueInNameColumns, valueInNameOptions]
+              : name === "wealth-measure"
+                ? // The wealth fixture with a `defaultMeasure`: size words alone rank by Market value (ADR 0018).
+                  [wealthColumns, { ...wealthSchemaOptions, defaultMeasure: "market_value" }]
+                : name === "ledger"
+                  ? [ledgerColumns, { ...ledgerSchemaOptions, ...(terms ? { houseTerms: ledgerHouseTerms } : {}) }]
+                  : [wealthColumns, { ...wealthSchemaOptions, ...(terms ? { houseTerms: wealthHouseTerms } : {}) }];
   const schema = defineSchema(columns, { ...options, ...dated });
   SCHEMAS.set(key, schema);
   return schema;
@@ -586,7 +618,11 @@ export const runCase = async (
   // `columns.pin`, `density.set` and `aggregation.set`, as before.
   const renders = c.renders ? { renders: c.renders.filter(takenByRowsAdapter) } : {};
   const [caseSchema, initialState]: [ViewSchema, ViewState | undefined] =
-    c.schema === "dated" || c.schema === "group-names" || c.schema === "form-words" || c.schema === "total-names"
+    c.schema === "dated" ||
+    c.schema === "group-names" ||
+    c.schema === "form-words" ||
+    c.schema === "total-names" ||
+    c.schema === "value-in-name"
       ? [schema ?? schemaOf(c.schema, false, false), undefined]
       : c.schema === "wealth-measure"
         ? [schema ?? schemaOf(c.schema, false, false), wealthInitialState]
