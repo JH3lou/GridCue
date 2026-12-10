@@ -6,6 +6,7 @@ import type { FamilyName } from "../src/families";
 import { adapterAt, type GoldRequest, goldFor } from "../src/gold";
 import type { Rendered } from "../src/grammar";
 import { grammarB, unitsOf } from "../src/grammar-b";
+import { OUTSIDE_THE_BAR } from "../src/labeller";
 import { describeMiss, type OracleResult, type OracleSummary, runOracle, summarize } from "../src/oracle";
 import { CAPABILITY_SETS, type DrawnSchema, NAMING_STYLES, schemaFor } from "../src/schemas";
 import { type DrawnCase, splitCases } from "../src/splits";
@@ -341,11 +342,10 @@ describe("the oracle check on 200 held-out cases", () => {
     expect(summary.exactShare).toBeGreaterThanOrEqual(0.95);
   });
 
-  it("leaves at most 10% of each question type unlabelled, not counting premise-false and no-option nulls, which wait on the owner", () => {
-    // PENDING OWNER DECISION on questions with no true answer: see the same bar in oracle.test.ts.
+  it("leaves at most 10% of each question type unlabelled, not counting questions with no true answer (spec 9)", () => {
     for (const [type, t] of Object.entries(summary.unlabelled)) {
-      const pending = (t.reasons["premise-false"] ?? 0) + (t.reasons["no-option"] ?? 0);
-      expect((t.unlabelled - pending) / Math.max(t.asked, 1), type).toBeLessThanOrEqual(0.1);
+      const outside = OUTSIDE_THE_BAR.reduce((n, r) => n + (t.reasons[r] ?? 0), 0);
+      expect((t.unlabelled - outside) / Math.max(t.asked, 1), type).toBeLessThanOrEqual(0.1);
     }
   });
 });

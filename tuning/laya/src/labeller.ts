@@ -103,11 +103,17 @@ export const NULL_REASONS = [
   "only-overlap",
   /**
    * No option is true: a part that asks for a pin, a total, a density or a count is none of the kinds of change the
-   * question offers, and "no change to the view" is false. Waits on the owner's decision about such questions.
+   * question offers, and "no change to the view" is false.
    */
   "no-option",
 ] as const;
 export type NullReason = (typeof NULL_REASONS)[number];
+
+/**
+ * Questions with no true answer, which stay unlabelled and outside the 10% unlabelled bar; their raw shares are still
+ * reported (spec 5.2 and 9, owner's decision of 2026-12-10).
+ */
+export const OUTSIDE_THE_BAR: readonly NullReason[] = ["premise-false", "no-option"];
 
 /** A label: a Noul's side, a Choice's option ID, or null with a reason. */
 export type Label = boolean | string | null;
