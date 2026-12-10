@@ -107,11 +107,9 @@ describe("a count the provider gives no change", () => {
     ],
     { rowNoun: "household", defaultMeasure: "totalValue", columns: { householdName: { entity: "household" } } },
   );
+  const roleOnly: Part = { families: [low("sort")], roles: [{ columnId: "householdName", family: "sort", confidence: 0.78 }] };
   const namesTheRows: [string, Part][] = [
-    [
-      "a sort role for the name column",
-      { families: [low("sort")], roles: [{ columnId: "householdName", family: "sort", confidence: 0.78 }] },
-    ],
+    ["a sort role for the name column", roleOnly],
     [
       "a middling name column and a sort role",
       {
@@ -133,7 +131,7 @@ describe("a count the provider gives no change", () => {
   });
 
   it("sorts rows the count names by the Host's main value column when only a role points at their name column", async () => {
-    const cue = createGridCue({ adapter: createRowsAdapter({ schema: households }), provider: scripted([namesTheRows[0][1]]) });
+    const cue = createGridCue({ adapter: createRowsAdapter({ schema: households }), provider: scripted([roleOnly]) });
     await cue.propose("show the top 5 households");
     expect(cue.getState().plan?.operations).toEqual([
       { type: "sort.set", sorts: [{ columnId: "totalValue", direction: "desc" }] },
