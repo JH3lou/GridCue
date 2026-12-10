@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { questionCases, verdictsFor } from "./bridge";
+import { type CaseAnswers, checkSealedIO, questionCases, sealedRoot, verdictsFor } from "./bridge";
 import { checkOutDir, type SplitCase } from "./splits";
 
 /**
@@ -11,10 +11,12 @@ import { checkOutDir, type SplitCase } from "./splits";
  *     [--trim] [--model <name>]
  *
  * `questions` writes each case's requests and labels, one JSON line per case. `verdicts` reads Python's answers, one
- * JSON line per case (`{"index": n, "answers": {questionId: answer}}`), replays them through `layaProvider`, the runner
+ * JSON line per case (`{"index": n, "answers": {questionId: answer}, "refused": [questionId]}`, `refused` for the
+ * questions Laya couldn't run), replays them through `layaProvider`, the runner
  * and `judge`, and writes the per-case verdicts to `--out`. Both print only counts: never an Utterance, a question or an
  * answer, because the gate runs them on the sealed reserved split. Outputs go outside the repository, or in
- * `tuning/laya/out/`. A mismatch between the questions asked and the answers given exits with status 2.
+ * `tuning/laya/out/`, and a sealed input's outputs only under the sealed directory, as the lead's config names it. A
+ * mismatch between the questions asked and the answers given exits with status 2.
  */
 const [command, ...rest] = process.argv.slice(2);
 const flag = (name: string): string | undefined => {
@@ -37,6 +39,11 @@ const writeOut = (file: string, content: string) => {
 };
 const trim = rest.includes("--trim");
 
+if (command === "questions" || command === "verdicts") {
+  const inputs = [required("cases"), ...(command === "verdicts" ? [required("answers")] : [])];
+  checkSealedIO(inputs, [required("out")], sealedRoot());
+}
+
 if (command === "questions") {
   const cases = lines(required("cases")) as SplitCase[];
   const out = await questionCases(cases, { trim });
@@ -45,9 +52,9 @@ if (command === "questions") {
   console.log(JSON.stringify({ cases: out.length, questions, unsent: out.filter((c) => c.unsent).length }));
 } else if (command === "verdicts") {
   const cases = lines(required("cases")) as SplitCase[];
-  const answers = new Map<number, Record<string, unknown>>();
-  for (const line of lines(required("answers")) as Array<{ index: number; answers: Record<string, unknown> }>) {
-    answers.set(line.index, line.answers);
+  const answers = new Map<number, CaseAnswers>();
+  for (const line of lines(required("answers")) as Array<{ index: number } & CaseAnswers>) {
+    answers.set(line.index, { answers: line.answers, ...(line.refused ? { refused: line.refused } : {}) });
   }
   const model = flag("model");
   const result = await verdictsFor(cases, answers, { trim, ...(model ? { model } : {}) });

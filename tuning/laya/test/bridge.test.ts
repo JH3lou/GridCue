@@ -1,5 +1,8 @@
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { type QuestionCase, questionCases, verdictsFor } from "../src/bridge";
+import { type CaseAnswers, checkSealedIO, type QuestionCase, questionCases, sealedRoot, verdictsFor } from "../src/bridge";
 import type { LabelledQuestion } from "../src/labeller";
 import { oracleAnswer, runOracle } from "../src/oracle";
 import { schemaFor } from "../src/schemas";
@@ -73,18 +76,24 @@ describe("the bridge's questions", () => {
   });
 
   it("splits a case into one request per question when trimming, covering the same questions", async () => {
-    const [trimmed] = await questionCases(cases.slice(0, 1), { trim: true });
-    const [whole] = exported;
-    if (!trimmed || !whole || whole.unsent) return;
+    const whole = exported.find((q) => !q.unsent);
+    if (!whole) throw new Error("No sent case in the sample.");
+    const [trimmed] = await questionCases(
+      cases.filter((c) => c.index === whole.index),
+      { trim: true },
+    );
+    if (!trimmed) throw new Error("The trimmed export is empty.");
     expect(trimmed.requests.length).toBe(Object.keys(whole.labels).length);
     expect(trimmed.requests.flatMap((r) => Object.keys(r.questions))).toEqual(Object.keys(whole.labels));
     for (const r of trimmed.requests) expect((r.state as { clauses: unknown[] }).clauses).toHaveLength(1);
   });
 });
 
+const held = (answers: Record<string, unknown>, refused?: string[]): CaseAnswers => ({ answers, ...(refused ? { refused } : {}) });
+
 describe("the bridge's verdicts", () => {
   it("gives the oracle's own verdicts when it replays the oracle's answers through layaProvider", async () => {
-    const answers = new Map(exported.map((q) => [q.index, oracleAnswers(q)]));
+    const answers = new Map(exported.map((q) => [q.index, held(oracleAnswers(q))]));
     const replayed = await verdictsFor(cases, answers);
     expect(replayed.mismatched).toEqual([]);
     for (const c of cases) {
@@ -103,22 +112,71 @@ describe("the bridge's verdicts", () => {
     const [dropped] = Object.keys(full);
     const missing = { ...full };
     delete missing[dropped as string];
-    expect((await verdictsFor([c], new Map([[c.index, missing]]))).mismatched).toEqual([c.index]);
+    expect((await verdictsFor([c], new Map([[c.index, held(missing)]]))).mismatched).toEqual([c.index]);
     const extra = { ...full, c99_f0: { noul: 0.5 } };
-    expect((await verdictsFor([c], new Map([[c.index, extra]]))).mismatched).toEqual([c.index]);
+    expect((await verdictsFor([c], new Map([[c.index, held(extra)]]))).mismatched).toEqual([c.index]);
     expect((await verdictsFor([c], new Map())).mismatched).toEqual([c.index]);
     if (quiet) {
       const q = cases.find((x) => x.index === quiet.index) as SplitCase;
       expect((await verdictsFor([q], new Map())).mismatched).toEqual([]);
-      expect((await verdictsFor([q], new Map([[q.index, { c0_f0: { noul: 0.5 } }]]))).mismatched).toEqual([q.index]);
+      expect((await verdictsFor([q], new Map([[q.index, held({ c0_f0: { noul: 0.5 } })]]))).mismatched).toEqual([q.index]);
     }
+  });
+
+  it("replays a question Laya refused as a laya-serve error, not a mismatch, whole or trimmed", async () => {
+    const sent = exported.find((q) => !q.unsent && Object.keys(q.labels).length > 1);
+    if (!sent) throw new Error("No sent case in the sample.");
+    const c = cases.find((x) => x.index === sent.index) as SplitCase;
+    const full = oracleAnswers(sent);
+    const ids = Object.keys(full);
+    const refusedId = ids[Math.floor(ids.length / 2)] as string;
+    const rest = { ...full };
+    delete rest[refusedId];
+    const whole = await verdictsFor([c], new Map([[c.index, held(rest, [refusedId])]]));
+    expect(whole.mismatched).toEqual([]);
+    // A provider that fails leaves no plan to apply: never ready, so never exact or unsafe.
+    expect(["rejected", "safe_abstention", "mismatch"]).toContain(whole.verdicts[c.index]);
+    const [trimmedCase] = await questionCases([c], { trim: true });
+    if (!trimmedCase) throw new Error("The trimmed export is empty.");
+    const trimmed = await verdictsFor([c], new Map([[c.index, held(rest, [refusedId])]]), { trim: true });
+    expect(trimmed.mismatched).toEqual([]);
+    expect(trimmed.verdicts[c.index]).toBe(whole.verdicts[c.index]);
   });
 
   it("replays trimmed answers through the trimming client", async () => {
     const sample = cases.slice(0, 6);
     const trimmed = await questionCases(sample, { trim: true });
-    const answers = new Map(trimmed.map((q) => [q.index, oracleAnswers(q)]));
+    const answers = new Map(trimmed.map((q) => [q.index, held(oracleAnswers(q))]));
     const replayed = await verdictsFor(sample, answers, { trim: true });
     expect(replayed.mismatched).toEqual([]);
+  });
+});
+
+describe("the bridge and the seal", () => {
+  const sealed = "/work/laya-work/sealed";
+
+  it("refuses to read a sealed file into an output outside the sealed directory", () => {
+    expect(() => checkSealedIO([`${sealed}/reserved/reserved.jsonl`], ["/tmp/out.jsonl"], sealed)).toThrow(/sealed/);
+    expect(() => checkSealedIO(["/tmp/a.jsonl", `${sealed}/gate/runs/x/answers.jsonl`], ["/tmp/v.json"], sealed)).toThrow(/sealed/);
+    expect(() => checkSealedIO([`${sealed}/../sealed/reserved/reserved.jsonl`], ["/tmp/out.jsonl"], sealed)).toThrow(/sealed/);
+  });
+
+  it("lets a sealed input write under the sealed directory, and a practice input write anywhere", () => {
+    expect(() => checkSealedIO([`${sealed}/reserved/reserved.jsonl`], [`${sealed}/reserved/q.jsonl`], sealed)).not.toThrow();
+    expect(() => checkSealedIO(["/work/laya-work/editor/practice.jsonl"], ["/tmp/q.jsonl"], sealed)).not.toThrow();
+    expect(() => checkSealedIO(["/work/laya-work/sealedish/x.jsonl"], ["/tmp/q.jsonl"], sealed)).not.toThrow();
+  });
+
+  it("reads the sealed root from the lead's config, not from the environment", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lead-"));
+    const config = join(dir, "lead.json");
+    writeFileSync(config, JSON.stringify({ work: "/elsewhere/laya-work" }));
+    process.env.LAYA_WORK = "/editor/chosen";
+    try {
+      expect(sealedRoot(config)).toBe("/elsewhere/laya-work/sealed");
+    } finally {
+      delete process.env.LAYA_WORK;
+    }
+    expect(sealedRoot(join(dir, "missing.json"))).toBe(join(homedir(), "laya-work", "sealed"));
   });
 });

@@ -1,3 +1,6 @@
+import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { Verdict } from "../../../evals/run";
 import { captureQuestions, type Label, labelCase, type NullReason, OUTSIDE_THE_BAR, type QuestionType } from "./labeller";
 import { trimQuestion } from "./laya-client";
@@ -102,23 +105,36 @@ export interface BridgeVerdicts {
 
 const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
 
+/** One case's answers from Python: the answers, and the questions Laya refused (past its token budget, say). */
+export interface CaseAnswers {
+  answers: Record<string, unknown>;
+  refused?: readonly string[];
+}
+
 /**
  * A `fetch` that answers the Laya client from one case's answers, as `laya-serve` would, recording every question id
- * asked. A question the answers don't hold makes it answer HTTP 500, which fails the provider, and marks a mismatch.
+ * asked.
+ * - A request holding a question Laya refused gets HTTP 500, as `laya-serve` answers a request it can't run. The
+ *   provider then fails, as it would live. That is not a mismatch.
+ * - A request holding a question neither answered nor refused also gets HTTP 500, and marks a mismatch.
  */
-export const answeringFetch = (answers: Record<string, unknown>, asked: Set<string>, onMismatch: () => void): typeof fetch =>
+export const answeringFetch = (held: CaseAnswers, asked: Set<string>, onMismatch: () => void): typeof fetch =>
   (async (_url: unknown, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body ?? "{}")) as { questions?: unknown };
     const ids = isRecord(body.questions) ? Object.keys(body.questions) : [];
+    const refused = new Set(held.refused ?? []);
     const out: Record<string, unknown> = {};
+    let failed = false;
     for (const id of ids) {
       asked.add(id);
-      if (!(id in answers)) {
+      if (refused.has(id)) failed = true;
+      else if (id in held.answers) out[id] = held.answers[id];
+      else {
         onMismatch();
-        return new Response("{}", { status: 500 });
+        failed = true;
       }
-      out[id] = answers[id];
     }
+    if (failed) return new Response("{}", { status: 500 });
     return new Response(JSON.stringify({ model: "laya-harness", answers: out }), {
       status: 200,
       headers: { "content-type": "application/json" },
@@ -127,16 +143,17 @@ export const answeringFetch = (answers: Record<string, unknown>, asked: Set<stri
 
 /**
  * Runs each case through `layaProvider` with Python's answers, then the tuning runner and `judge`. A case is
- * mismatched when it is asked a question its answers lack, or isn't asked every question they hold.
+ * mismatched when it is asked a question its answers neither hold nor refuse, or, unless a refusal cut the exchange
+ * short, isn't asked every question they hold.
  */
 export const verdictsFor = async (
   cases: readonly SplitCase[],
-  answers: ReadonlyMap<number, Record<string, unknown>>,
+  answers: ReadonlyMap<number, CaseAnswers>,
   options: { trim?: boolean; model?: string } = {},
 ): Promise<BridgeVerdicts> => {
   const result: BridgeVerdicts = { verdicts: {}, counts: {}, mismatched: [] };
   for (const c of cases) {
-    const held = answers.get(c.index) ?? {};
+    const held: CaseAnswers = answers.get(c.index) ?? { answers: {} };
     const asked = new Set<string>();
     let mismatch = false;
     const provider = layaProvider({
@@ -149,10 +166,39 @@ export const verdictsFor = async (
       }),
     });
     const run = await runGold(c.gold, c.rendered, drawnOf(c), provider);
-    const heldIds = Object.keys(held);
-    if (mismatch || asked.size !== heldIds.length || heldIds.some((id) => !asked.has(id))) result.mismatched.push(c.index);
+    const expected = [...Object.keys(held.answers), ...(held.refused ?? [])];
+    // A refusal fails the request, and with trimming the client stops asking the rest: only an unrefused case must
+    // have asked every question.
+    const cutShort = (held.refused ?? []).some((id) => asked.has(id));
+    const incomplete = !cutShort && (asked.size !== expected.length || expected.some((id) => !asked.has(id)));
+    if (mismatch || incomplete) result.mismatched.push(c.index);
     result.verdicts[c.index] = run.verdict;
     result.counts[run.verdict] = (result.counts[run.verdict] ?? 0) + 1;
   }
   return result;
+};
+
+// ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * Refuses to read a sealed file into an output outside the sealed directory. `sealed` comes from the lead's config at
+ * a fixed location, never from anything the editor sets.
+ */
+export const checkSealedIO = (inputs: readonly string[], outputs: readonly string[], sealed: string): void => {
+  const inside = (p: string) => {
+    const rel = relative(resolve(sealed), resolve(p));
+    return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+  };
+  if (inputs.some(inside) && !outputs.every(inside)) {
+    throw new Error("A sealed input's outputs stay under the sealed directory.");
+  }
+};
+
+/** The sealed directory, from the lead's config (`~/.config/laya-harness/lead.json`), or `~/laya-work/sealed`. */
+export const sealedRoot = (config = join(homedir(), ".config", "laya-harness", "lead.json")): string => {
+  if (existsSync(config)) {
+    const raw = JSON.parse(readFileSync(config, "utf8")) as { work?: unknown };
+    if (typeof raw.work === "string") return join(raw.work, "sealed");
+  }
+  return join(homedir(), "laya-work", "sealed");
 };

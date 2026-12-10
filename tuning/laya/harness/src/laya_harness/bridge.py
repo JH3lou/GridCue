@@ -5,8 +5,8 @@ files and no server: ``questions`` writes each case's requests and labels, Pytho
 replays those answers through ``layaProvider``, the runner and ``judge``. See ``bridge.ts`` for why one round of answers
 is the whole exchange.
 
-Neither command's output is echoed: on the reserved split, an error message could carry a path or worse. A failure
-raises ``BridgeFailed`` with the exit status only.
+It runs through the repository's own ``pnpm exec tsx``. Neither command's output is echoed: on the reserved split, an
+error message could carry a path or worse. A failure raises ``BridgeFailed`` with the exit status only.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ class BridgeFailed(Exception):
 
 def _run(work: Work, args: list[str], timeout: float) -> str:
     proc = subprocess.run(
-        [str(work.tsx), str(work.bridge_cli()), *args],
+        ["pnpm", "--dir", str(work.repo / "tuning" / "laya"), "exec", "tsx", str(work.bridge_cli()), *args],
         cwd=str(work.repo),
         capture_output=True,
         text=True,
