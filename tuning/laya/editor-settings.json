@@ -1,0 +1,38 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(/{{WORK}}/sealed)",
+      "Read(/{{WORK}}/sealed/**)",
+      "Edit(/{{WORK}}/sealed)",
+      "Edit(/{{WORK}}/sealed/**)",
+      "Bash(*laya-work/sealed*)",
+      "Bash(*{{WORK}}/sealed*)",
+      "Bash(*sealed/*)",
+      "Read(/{{REPO}}/evals)",
+      "Read(/{{REPO}}/evals/**)",
+      "Edit(/{{REPO}}/evals)",
+      "Edit(/{{REPO}}/evals/**)",
+      "Bash(*evals*)",
+      "Read(/{{REPO}}/fixtures)",
+      "Read(/{{REPO}}/fixtures/**)",
+      "Edit(/{{REPO}}/fixtures)",
+      "Edit(/{{REPO}}/fixtures/**)",
+      "Bash(*fixtures*)",
+      "Read(/{{REPO}}/tuning/laya/src/grammar-b)",
+      "Read(/{{REPO}}/tuning/laya/src/grammar-b/**)",
+      "Edit(/{{REPO}}/tuning/laya/src/grammar-b)",
+      "Edit(/{{REPO}}/tuning/laya/src/grammar-b/**)",
+      "Bash(*grammar-b*)",
+      "Read(/{{REPO}}/tuning/laya/src/families/energy.ts)",
+      "Edit(/{{REPO}}/tuning/laya/src/families/energy.ts)",
+      "Bash(*energy.ts*)",
+      "Read(/{{REPO}}/tuning/laya/test/grammar-b.test.ts)",
+      "Edit(/{{REPO}}/tuning/laya/test/grammar-b.test.ts)",
+      "Bash(*cli.ts*--unsealed*)",
+      "Bash(*oracle-cli.ts*--unsealed*)",
+      "Bash(*--unsealed*)",
+      "Bash(*session-start*)",
+      "Bash(*session-end*)"
+    ]
+  }
+}
