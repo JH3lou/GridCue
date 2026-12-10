@@ -1001,6 +1001,9 @@
 {"file":"cases.jsonl","id":"column-slot-after-by","lines":["Sort by Market value, descending"],"notes":[]}
 {"file":"cases.jsonl","id":"nested-groups","lines":["Group by Registration type, then Advisor"],"notes":[]}
 {"file":"cases.jsonl","id":"multi-level-sort","lines":["Sort by Advisor, ascending; then Market value, descending"],"notes":[]}
+{"file":"cases.jsonl","id":"entity-word-group-first","lines":["Group by Customer name, then Seller"],"notes":[]}
+{"file":"cases.jsonl","id":"entity-word-group-second","lines":["Group by Seller, then Customer name"],"notes":[]}
+{"file":"cases.jsonl","id":"entity-word-sort-first","lines":["Sort by Customer name, ascending; then Weight, ascending"],"notes":[]}
 {"file":"cases.jsonl","id":"group-sort-group","lines":["Group by Custodian, then Advisor","Sort by Unrealized gain, ascending"],"notes":[]}
 {"file":"cases.jsonl","id":"also-group","lines":["Group by Custodian, then Advisor"],"notes":[]}
 {"file":"cases.jsonl","id":"group-instead","lines":["Group by Household"],"notes":[]}

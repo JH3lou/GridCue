@@ -87,7 +87,7 @@ import {
   type ViewFamily,
 } from "./resolution";
 import { REVERSAL_WORDING, unknownTerm } from "./terms";
-import { escapeRegExp } from "./text-match";
+import { escapeRegExp, findMentions } from "./text-match";
 import { unusedReadings } from "./unused";
 import { DEFAULT_TOTAL_FUNCTIONS, totalKindIssue } from "./validate";
 import {
@@ -2617,8 +2617,10 @@ export const compile = (c: CompileInput): ViewPlan => {
           const bound = new Set(boundTo(family) ?? []);
           const free = new Set(freeFor(family));
           const pool = picked.filter((col) => bound.has(col.id) || (changes.length < 2 && free.has(col.id)));
-          let cols = (answered ? [answered] : pool).filter((col) =>
-            COLUMN_FAMILIES[family]?.every((cap) => col.capabilities.includes(cap)),
+          let cols = saidOrder(
+            (answered ? [answered] : pool).filter((col) => COLUMN_FAMILIES[family]?.every((cap) => col.capabilities.includes(cap))),
+            clause.text,
+            own,
           );
           if (answered) note(answerKey, answered.id, 1, "user");
           // A provider's own term wins. Core names one only when no "Did you mean …?" is pending here and the
@@ -3601,6 +3603,29 @@ const COMPLEMENT: Partial<Record<FilterPredicate["operator"], FilterPredicate["o
 /** Blanks the part's own names, keeping offsets. With `mark`, a single character, each name starts with it. */
 const namesBlankedOf = (text: string, own: ReadonlyArray<{ start: number; end: number }>, mark = " ") =>
   own.reduce((t, m) => (m.end > m.start ? t.slice(0, m.start) + mark + " ".repeat(m.end - m.start - 1) + t.slice(m.end) : t), text);
+
+/**
+ * A part's columns in the order its words name them, whoever found each one: a Mention, or the provider. A column the
+ * provider picked is found by its label, an alias or its entity word, outside the part's Mentions and quoted text. So
+ * "group by customer followed by closer" groups by Customer name first, where "closer" is a Mention and "customer" an
+ * entity word only the provider reads (oracle check, suspected bug 3). When a column's words can't be found, the order
+ * is left as it was: Mentions first, then the provider's picks.
+ */
+const saidOrder = (cols: readonly ColumnDescriptor[], text: string, own: readonly Mention[]): ColumnDescriptor[] => {
+  if (cols.length < 2) return [...cols];
+  const unnamed = unquoted(namesBlankedOf(text, own));
+  const at = cols.map((col) => {
+    const named = own.find((m) => m.columnId === col.id && m.valueId === undefined);
+    if (named) return named.start;
+    const names = [col.label, ...(col.aliases ?? []), ...(col.entity ? [col.entity] : [])];
+    return findMentions(unnamed, [{ item: col.id, names }])[0]?.start;
+  });
+  if (at.some((x) => x === undefined)) return [...cols];
+  return cols
+    .map((col, i) => ({ col, at: at[i] as number, i }))
+    .sort((a, b) => a.at - b.at || a.i - b.i)
+    .map(({ col }) => col);
+};
 
 /** Whether a name appears in the part only inside quoted text: `advisor containing "restricted"`. */
 const onlyQuoted = (text: string, names: readonly string[]) => {

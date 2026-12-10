@@ -62,10 +62,11 @@ export interface EvalCase {
    * Runs on another schema instead of the wealth fixture: "dated" for cases about dates, "group-names" for a schema
    * where "group" is part of a value and of a column's label, "form-words" for a schema whose names hold the pin and
    * density form words ("Pin code", "Compact"), "total-names" for a schema whose names hold the totals form words
-   * ("Total return", "Sum insured", "Average cost"), "wealth-measure" for the wealth fixture with Market value as its
-   * `defaultMeasure`, "ledger" for the ledger fixture (fixtures/ledger).
+   * ("Total return", "Sum insured", "Average cost"), "entity-words" for a schema with a column named only by its entity
+   * word ("customer"), "wealth-measure" for the wealth fixture with Market value as its `defaultMeasure`, "ledger" for
+   * the ledger fixture (fixtures/ledger).
    */
-  schema?: "dated" | "group-names" | "form-words" | "total-names" | "wealth-measure" | "ledger";
+  schema?: "dated" | "group-names" | "form-words" | "total-names" | "entity-words" | "wealth-measure" | "ledger";
   /** "no-group" runs on a grid that doesn't list `group.set` (more grids spec, 5.3). */
   grid?: "no-group";
   /**
@@ -219,6 +220,29 @@ const formWordsOptions: SchemaOptions = {
 };
 
 /**
+ * Shipments with a column named in a request only by its entity word: "customer" is Customer name's, and no Mention
+ * reads it, so a provider picks the column. "Closer" is Seller's alias, a Mention. A sort or grouping keeps the order
+ * the words are said in, whoever found each column (oracle check, suspected bug 3). Its rows are never read: a case
+ * judges the plan, not the rows.
+ */
+const entityWordsColumns: ColumnInput[] = [
+  { id: "shipment_number", label: "Shipment number" },
+  { id: "weight_kg", label: "Weight" },
+  { id: "customer_name", label: "Customer name" },
+  { id: "seller_name", label: "Seller" },
+];
+const entityWordsOptions: SchemaOptions = {
+  id: "shipments",
+  version: "1",
+  rowNoun: "shipment",
+  columns: {
+    weight_kg: { kind: "number" },
+    customer_name: { entity: "customer" },
+    seller_name: { aliases: ["closer"] },
+  },
+};
+
+/**
  * Policies whose names hold the totals form words (operation set spec, 5.2): a "Total return" percent column, a "Sum
  * insured" and an "Average cost" currency column. A Host's name is a Mention first, so "total return" and "average
  * cost" are columns, not a total or an average, and read as before; "average total return" is an average of Total
@@ -272,12 +296,14 @@ const schemaOf = (name: EvalCase["schema"], terms: boolean, calendar: boolean): 
           ? [formWordsColumns, formWordsOptions]
           : name === "total-names"
             ? [totalNamesColumns, totalNamesOptions]
-            : name === "wealth-measure"
-              ? // The wealth fixture with a `defaultMeasure`: size words alone rank by Market value (ADR 0018).
-                [wealthColumns, { ...wealthSchemaOptions, defaultMeasure: "market_value" }]
-              : name === "ledger"
-                ? [ledgerColumns, { ...ledgerSchemaOptions, ...(terms ? { houseTerms: ledgerHouseTerms } : {}) }]
-                : [wealthColumns, { ...wealthSchemaOptions, ...(terms ? { houseTerms: wealthHouseTerms } : {}) }];
+            : name === "entity-words"
+              ? [entityWordsColumns, entityWordsOptions]
+              : name === "wealth-measure"
+                ? // The wealth fixture with a `defaultMeasure`: size words alone rank by Market value (ADR 0018).
+                  [wealthColumns, { ...wealthSchemaOptions, defaultMeasure: "market_value" }]
+                : name === "ledger"
+                  ? [ledgerColumns, { ...ledgerSchemaOptions, ...(terms ? { houseTerms: ledgerHouseTerms } : {}) }]
+                  : [wealthColumns, { ...wealthSchemaOptions, ...(terms ? { houseTerms: wealthHouseTerms } : {}) }];
   const schema = defineSchema(columns, { ...options, ...dated });
   SCHEMAS.set(key, schema);
   return schema;
@@ -586,7 +612,11 @@ export const runCase = async (
   // `columns.pin`, `density.set` and `aggregation.set`, as before.
   const renders = c.renders ? { renders: c.renders.filter(takenByRowsAdapter) } : {};
   const [caseSchema, initialState]: [ViewSchema, ViewState | undefined] =
-    c.schema === "dated" || c.schema === "group-names" || c.schema === "form-words" || c.schema === "total-names"
+    c.schema === "dated" ||
+    c.schema === "group-names" ||
+    c.schema === "form-words" ||
+    c.schema === "total-names" ||
+    c.schema === "entity-words"
       ? [schema ?? schemaOf(c.schema, false, false), undefined]
       : c.schema === "wealth-measure"
         ? [schema ?? schemaOf(c.schema, false, false), wealthInitialState]
