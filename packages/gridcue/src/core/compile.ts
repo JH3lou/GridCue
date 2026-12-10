@@ -3679,6 +3679,9 @@ const NEGATION_WORD =
  */
 const TEXT_NEGATION =
   /\b(?:isn't|aren't|doesn't|other than|apart from|besides|except|exclude[sd]|omit(?:s|ted)?|ignor(?:e|es|ed|ing)|(?:leave|leaving|left) out)\b|!=|=\/=|≠|<>/g;
+/** The rest of the ways to say "not" that GridCue looks for beside a named value it would keep. */
+const MORE_NEGATION = /\b(?:isnt|arent|doesnt|dont|(?:was|were|did)n'?t|exclude)s?\b/g;
+const KEEPS_OR_LEAVES = "GridCue can't tell whether that keeps those rows or leaves them out. Say which rows to show.";
 /** The negations GridCue reads as "No" for a yes/no name: "not restricted", "non-restricted", "no restricted holdings". */
 const BOOLEAN_NOT = /^(?:not|no|non|without)$/;
 const NOT_THERE = "GridCue can't filter for text that isn't there. Ask for the text to look for instead.";
@@ -3719,22 +3722,24 @@ const unsureNegation = (
   });
   if (columnChange && negatedColumn) return "GridCue can't tell what “not” leaves out of that change. Name only the columns you want.";
   if (/\b(?:not|doesn't|does not|don't|do not|never)\s+contain/.test(text)) return NOT_THERE;
+  // A negation belongs to a named value only when the value is read as left out, and to a yes/no name only when GridCue
+  // reads it as "No": `advisor "Lane" except restricted` asks, since nothing reads "except" as "No".
+  const owned = (n: RegExpMatchArray) => {
+    const m = attachedTo(n);
+    if (m) return m.valueId !== undefined ? !!m.negated : isBoolean(m.columnId) && BOOLEAN_NOT.test(n[0]);
+    // ...or it is one of the words the Mentions read as leaving the next value out: "not including trusts", "don't
+    // show trusts".
+    const at = n.index ?? 0;
+    const next = own.filter((x) => x.start > at).sort((a, b) => a.start - b.start)[0];
+    return !!next && next.valueId !== undefined && !!next.negated && LEFT_OUT.test(bare.slice(at, next.start));
+  };
+  const allNegations = () => [...negations, ...text.matchAll(TEXT_NEGATION), ...text.matchAll(MORE_NEGATION)];
   // Beside quoted text, a negation asks unless it belongs to a named value or yes/no name ("non-retirement"):
-  // `advisor is not "Avery Lane"` would otherwise show the very rows the User asked to leave out. It belongs to a value
-  // only when the value is read as left out, and to a yes/no name only when GridCue reads it as "No":
-  // `advisor "Lane" except restricted` asks, since nothing reads "except" as "No".
-  if (quoted) {
-    const owned = (n: RegExpMatchArray) => {
-      const m = attachedTo(n);
-      if (m) return m.valueId !== undefined ? !!m.negated : isBoolean(m.columnId) && BOOLEAN_NOT.test(n[0]);
-      // ...or it is one of the words the Mentions read as leaving the next value out: "not including trusts", "don't
-      // show trusts".
-      const at = n.index ?? 0;
-      const next = own.filter((x) => x.start > at).sort((a, b) => a.start - b.start)[0];
-      return !!next && next.valueId !== undefined && !!next.negated && LEFT_OUT.test(bare.slice(at, next.start));
-    };
-    if ([...negations, ...text.matchAll(TEXT_NEGATION)].some((n) => !owned(n))) return NOT_THERE;
-  }
+  // `advisor is not "Avery Lane"` would otherwise show the very rows the User asked to leave out.
+  if (quoted && allNegations().some((n) => !owned(n))) return NOT_THERE;
+  // So does one beside a named value the part keeps: "transport mode != rail" and "shipments not by rail" would
+  // otherwise keep the very value the User left out.
+  if (own.some((m) => m.valueId !== undefined && !m.negated) && allNegations().some((n) => !owned(n))) return KEEPS_OR_LEAVES;
   if (/\bno (?:grouping|groups?|sort|sorting|filters?)\b/.test(text)) {
     return "GridCue can't tell whether “no” there clears something. Ask to clear it on its own.";
   }
@@ -3743,9 +3748,7 @@ const unsureNegation = (
   if (loose > 1 || (loose > 0 && attached > 0)) {
     return "That part says “not” more than once, so GridCue can't tell which rows you want. Say which rows to show.";
   }
-  if (/\bnothing\b/.test(text) || /(?<!\bnot )\bincluding\b/.test(text)) {
-    return "GridCue can't tell whether that keeps those rows or leaves them out. Say which rows to show.";
-  }
+  if (/\bnothing\b/.test(text) || /(?<!\bnot )\bincluding\b/.test(text)) return KEEPS_OR_LEAVES;
   return undefined;
 };
 const EITHER_PROMPT = "GridCue can only show rows that match every condition, not either one. Ask for one at a time.";

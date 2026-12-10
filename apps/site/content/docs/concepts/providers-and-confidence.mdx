@@ -88,7 +88,7 @@ Order and structure come from code; Jev answers bounded questions about them.
 ### Your domain's words (ADR 0015)
 
 - A Value Group ("retirement") names several values at once.
-- An excluded value ("non-retirement", "excluding trusts") filters to the column's other approved values.
+- An excluded value ("non-retirement", "excluding trusts", "custodian isn't Northgate") filters to the column's other approved values. Any other "not" beside a named value asks rather than keep that value: "custodian != Northgate", "custodian doesn't equal Northgate" and "accounts not held by Northgate" ask.
 - A value in a phrase such as "for trusts" or "at Northgate" is a filter, wherever it sits.
 - A text column's entity ranked by size ("largest households first") means the records, so GridCue offers to group rather than guess.
 
