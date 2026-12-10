@@ -1,38 +1,76 @@
 {
   "permissions": {
+    "disableBypassPermissionsMode": "disable",
     "deny": [
       "Read(/{{WORK}}/sealed)",
       "Read(/{{WORK}}/sealed/**)",
-      "Edit(/{{WORK}}/sealed)",
+      "Read(/{{WORK}}/gate-runs/**)",
+      "Read(/{{REPO}}/evals)",
+      "Read(/{{REPO}}/evals/**)",
+      "Read(/{{REPO}}/fixtures)",
+      "Read(/{{REPO}}/fixtures/**)",
+      "Read(/{{REPO}}/tuning/laya/src/grammar-b)",
+      "Read(/{{REPO}}/tuning/laya/src/grammar-b/**)",
+      "Read(/{{REPO}}/tuning/laya/src/families/energy.ts)",
+      "Read(/{{REPO}}/tuning/laya/test/grammar-b.test.ts)",
+      "Read(/{{REPO}}/.git)",
+      "Read(/{{REPO}}/.git/**)",
       "Edit(/{{WORK}}/sealed/**)",
+      "Edit(/{{WORK}}/edits/**)",
+      "Edit(/{{WORK}}/base/**)",
+      "Edit(/{{WORK}}/checkpoints/**)",
+      "Edit(/{{WORK}}/gate-runs/**)",
+      "Edit(/{{WORK}}/queue/results/**)",
+      "Edit(/{{WORK}}/editor/.claude/**)",
+      "Edit(~/.config/laya-harness/**)",
+      "Edit(/{{REPO}}/**)",
       "Bash(*laya-work/sealed*)",
       "Bash(*{{WORK}}/sealed*)",
       "Bash(*sealed/*)",
-      "Read(/{{REPO}}/evals)",
-      "Read(/{{REPO}}/evals/**)",
-      "Edit(/{{REPO}}/evals)",
-      "Edit(/{{REPO}}/evals/**)",
       "Bash(*evals*)",
-      "Read(/{{REPO}}/fixtures)",
-      "Read(/{{REPO}}/fixtures/**)",
-      "Edit(/{{REPO}}/fixtures)",
-      "Edit(/{{REPO}}/fixtures/**)",
       "Bash(*fixtures*)",
-      "Read(/{{REPO}}/tuning/laya/src/grammar-b)",
-      "Read(/{{REPO}}/tuning/laya/src/grammar-b/**)",
-      "Edit(/{{REPO}}/tuning/laya/src/grammar-b)",
-      "Edit(/{{REPO}}/tuning/laya/src/grammar-b/**)",
       "Bash(*grammar-b*)",
-      "Read(/{{REPO}}/tuning/laya/src/families/energy.ts)",
-      "Edit(/{{REPO}}/tuning/laya/src/families/energy.ts)",
       "Bash(*energy.ts*)",
-      "Read(/{{REPO}}/tuning/laya/test/grammar-b.test.ts)",
-      "Edit(/{{REPO}}/tuning/laya/test/grammar-b.test.ts)",
-      "Bash(*cli.ts*--unsealed*)",
-      "Bash(*oracle-cli.ts*--unsealed*)",
       "Bash(*--unsealed*)",
       "Bash(*session-start*)",
-      "Bash(*session-end*)"
+      "Bash(*session-end*)",
+      "Bash(*gate-watch*)",
+      "Bash(*gate-init*)",
+      "Bash(*lead-init*)",
+      "Bash(*editor-settings*)",
+      "Bash(git *)"
     ]
+  },
+  "sandbox": {
+    "enabled": true,
+    "allowUnsandboxedCommands": false,
+    "excludedCommands": [],
+    "filesystem": {
+      "denyRead": [
+        "{{WORK}}/sealed",
+        "{{WORK}}/gate-runs",
+        "{{REPO}}/evals",
+        "{{REPO}}/fixtures",
+        "{{REPO}}/tuning/laya/src/grammar-b",
+        "{{REPO}}/tuning/laya/src/families/energy.ts",
+        "{{REPO}}/tuning/laya/test/grammar-b.test.ts",
+        "{{REPO}}/.git"
+      ],
+      "allowWrite": ["{{WORK}}/editor", "{{WORK}}/queue/inbox"],
+      "denyWrite": [
+        "{{WORK}}/sealed",
+        "{{WORK}}/edits",
+        "{{WORK}}/base",
+        "{{WORK}}/checkpoints",
+        "{{WORK}}/gate-runs",
+        "{{WORK}}/queue/results",
+        "{{WORK}}/editor/.claude",
+        "~/.config/laya-harness",
+        "{{REPO}}"
+      ]
+    },
+    "network": {
+      "allowedDomains": []
+    }
   }
 }

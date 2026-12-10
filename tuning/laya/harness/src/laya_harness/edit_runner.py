@@ -4,28 +4,41 @@ An edit script defines ``edit(weights)``. ``weights`` maps every tensor name to 
 pinned base plus the earlier edits left it, so changing it in place changes nothing. ``edit`` returns the tensors it
 replaces, by name, each with its original shape and dtype. Only that return value leaves this process.
 
-The guards, in this process only, while the script runs:
+**What enforces what.** Be clear about which guard is a wall and which is a guardrail.
 
-- grad mode is off, and turning it back on raises (``torch._C._set_grad_enabled(True)`` is refused, which covers
-  ``torch.enable_grad`` and ``torch.set_grad_enabled``);
-- the script's imports of ``torch.autograd``, ``torch.optim``, ``torch.func`` and ``functorch``, in any spelling, fail,
-  and so does reaching them as attributes of the ``torch`` it imports; ``Tensor.backward``, ``torch.autograd.backward``
-  and ``torch.autograd.grad`` raise for anyone who reaches them another way;
-- the script can't import ``subprocess``, ``importlib``, ``ctypes``, ``socket`` or ``multiprocessing``, and can't open
-  or list anything under the job's blocked directories (the sealed data, and the repository's evals, fixtures and
-  held-out grammar).
+- *Data*: the gate runs this process under macOS ``sandbox-exec``, an OS sandbox. It denies reads of the sealed
+  directory, the evals, fixtures, grammar B, the held-out family and the repository's history. It also denies writes
+  outside the job's own folder, and all network access. That is a wall. In the editor's practice runs, Claude Code's
+  sandbox does the same job. In-process, once the weights are loaded, every Python file open (``open``, ``io.open``,
+  ``io.FileIO``, ``os.open``, ``posix.open``, directory listings) is refused too. The process starts in an empty
+  folder.
+- *Gradients*: no OS mechanism can stop arithmetic, so the gradient rule is a guardrail plus the audit. In process:
+  - the script's source is scanned and refused if it names gradient machinery or the usual escape hatches
+    (``__import__``, ``exec``, ``getattr``, ``sys``, ``gc``, ...);
+  - grad mode is off, and turning it on raises, with no reference to the original switch left in Python;
+  - imports of ``torch.autograd``, ``torch.optim``, ``torch.func`` and ``functorch`` fail when they come from the
+    script's own code, including code it ``exec``s;
+  - ``Tensor.backward`` and ``torch.autograd.grad`` raise for anyone, and ``torch.optim`` and ``torch.func`` are
+    blocked on the real ``torch`` too, for code that reaches it through a library module.
 
-These are guardrails, not a sandbox: a determined script could get around them. The editor's permission rules and the
-transcript audit stand behind them. A refused script exits with status 3 and says why.
+  A determined script could still get past an in-process guard. The transcript audit searches for gradient use, and
+  every accepted script is kept in the edits repository for review. Together those enforce the rule.
+
+A refused script exits with status 3 and says why on stderr. The gate never shows that text to the editor.
 """
 
 from __future__ import annotations
 
+import _io
 import builtins
 import io
+import io as _io_module
 import json
 import os
+import posix
 import sys
+import sysconfig
+import tokenize
 import types
 from collections.abc import Iterator, Mapping
 from pathlib import Path
@@ -38,8 +51,69 @@ REFUSED = 3
 INPUT_EMBEDDINGS_PREFIX = "encoder.embeddings.tok_embeddings."
 
 GRADIENT_MODULES = ("torch.autograd", "torch.optim", "torch.func", "torch._functorch", "functorch")
-OTHER_MODULES = ("subprocess", "importlib", "ctypes", "socket", "multiprocessing", "torch._C", "torch.distributed")
+OTHER_MODULES = (
+    "subprocess",
+    "importlib",
+    "ctypes",
+    "socket",
+    "multiprocessing",
+    "torch._C",
+    "torch.distributed",
+    "gc",
+    "inspect",
+    "builtins",
+    "sys",
+    "mmap",
+    "_io",
+    "posix._exit",
+)
 TORCH_BLOCKED_ATTRS = {"autograd", "optim", "func", "_functorch", "_C", "enable_grad", "set_grad_enabled", "distributed"}
+
+#: Names an edit script may not contain at all: gradient machinery, and the usual ways around an import guard.
+FORBIDDEN_NAMES = {
+    "autograd",
+    "optim",
+    "functorch",
+    "backward",
+    "enable_grad",
+    "set_grad_enabled",
+    "_set_grad_enabled",
+    "requires_grad",
+    "requires_grad_",
+    "__import__",
+    "importlib",
+    "exec",
+    "eval",
+    "compile",
+    "getattr",
+    "setattr",
+    "globals",
+    "locals",
+    "vars",
+    "__builtins__",
+    "__dict__",
+    "__closure__",
+    "__globals__",
+    "__subclasses__",
+    "__code__",
+    "sys",
+    "gc",
+    "_C",
+    "open",
+    "subprocess",
+    "ctypes",
+    "_io",
+    "__traceback__",
+    "tb_frame",
+    "tb_next",
+    "f_back",
+    "f_globals",
+    "f_locals",
+    "f_builtins",
+    "gi_frame",
+    "cr_frame",
+    "ag_frame",
+}
 
 
 class Refused(Exception):
@@ -55,6 +129,16 @@ def _blocked_module(name: str) -> str | None:
         if name == prefix or name.startswith(prefix + "."):
             return prefix
     return None
+
+
+def scan_source(source: str) -> None:
+    """Refuses a script that names gradient machinery or an escape hatch, anywhere outside a string or comment."""
+    names = [t for t in tokenize.generate_tokens(io.StringIO(source).readline) if t.type == tokenize.NAME]
+    for i, tok in enumerate(names):
+        if tok.string in FORBIDDEN_NAMES:
+            raise Refused(f"line {tok.start[0]}: an edit may not use `{tok.string}`.")
+        if tok.string == "func" and i > 0 and names[i - 1].string == "torch":
+            raise Refused(f"line {tok.start[0]}: an edit may not use `torch.func`.")
 
 
 class WeightView(Mapping[str, Any]):
@@ -79,6 +163,27 @@ class WeightView(Mapping[str, Any]):
         return self._weights[name].dtype
 
 
+def _library_roots() -> tuple[str, ...]:
+    paths = sysconfig.get_paths()
+    roots = {paths[k] for k in ("stdlib", "platstdlib", "purelib", "platlib") if k in paths}
+    roots |= {sys.prefix, sys.base_prefix, sys.exec_prefix}
+    return tuple(os.path.realpath(r) + os.sep for r in roots)
+
+
+LIBRARY = _library_roots()
+
+
+RUNNER = os.path.realpath(__file__)
+
+
+def _from_library(filename: str) -> bool:
+    if filename.startswith("<frozen"):
+        return True
+    if filename == __file__ or os.path.realpath(filename) == RUNNER:
+        return True
+    return os.path.realpath(filename).startswith(LIBRARY) if filename.startswith(os.sep) else False
+
+
 def _torch_proxy(torch: Any) -> types.ModuleType:
     """The ``torch`` an edit script sees: the real one, without its gradient machinery."""
 
@@ -93,29 +198,49 @@ def _torch_proxy(torch: Any) -> types.ModuleType:
     return proxy
 
 
-def install_guards(torch: Any, blocked_dirs: list[str]) -> None:
+class _Blocked(types.ModuleType):
+    """Stands in for ``torch.optim`` and ``torch.func`` on the real ``torch``, for code that reaches them without an
+    import."""
+
+    def __getattr__(self, name: str) -> Any:
+        raise ImportError(f"An edit may not use {self.__name__}: edits are gradient-free.")
+
+
+def _refuse(*_args: Any, **_kwargs: Any) -> None:
+    raise RuntimeError("An edit may not compute gradients.")
+
+
+def _grad_switch(mode: bool) -> None:
+    """Stands in for torch's grad-mode switch: grad mode is already off, so turning it off is a no-op and turning it
+    on raises. It holds no reference to the real switch."""
+    if mode:
+        raise RuntimeError("Grad mode stays off while an edit runs: edits are gradient-free.")
+
+
+def _refuse_file(*_args: Any, **_kwargs: Any) -> Any:
+    raise PermissionError("An edit may not open files.")
+
+
+class _NoFileIO(_io_module.FileIO):
+    def __init__(self, *_args: Any, **_kwargs: Any) -> None:
+        raise PermissionError("An edit may not open files.")
+
+
+def install_gradient_guards(torch: Any) -> None:
     torch.set_grad_enabled(False)
-    c_set = torch._C._set_grad_enabled
-
-    def refuse_grad(mode: bool) -> None:
-        if mode:
-            raise RuntimeError("Grad mode stays off while an edit runs: edits are gradient-free.")
-        c_set(mode)
-
-    torch._C._set_grad_enabled = refuse_grad
-
-    def refuse(*_args: Any, **_kwargs: Any) -> None:
-        raise RuntimeError("An edit may not compute gradients.")
-
-    torch.Tensor.backward = refuse
-    torch.autograd.backward = refuse
-    torch.autograd.grad = refuse
+    torch._C._set_grad_enabled = _grad_switch
+    torch.Tensor.backward = _refuse
+    torch.autograd.backward = _refuse
+    torch.autograd.grad = _refuse
+    for name in ("optim", "func"):
+        setattr(torch, name, _Blocked(f"torch.{name}"))
 
     real_import = builtins.__import__
     proxy = _torch_proxy(torch)
 
     def guarded_import(name: str, globals: Any = None, locals: Any = None, fromlist: Any = (), level: int = 0) -> Any:
-        if globals is not None and globals.get("__name__") == EDIT_MODULE and level == 0:
+        caller = sys._getframe(1).f_code.co_filename
+        if not _from_library(caller) and level == 0:
             blocked = _blocked_module(name)
             if blocked:
                 raise ImportError(f"An edit may not import {blocked}.")
@@ -131,57 +256,42 @@ def install_guards(torch: Any, blocked_dirs: list[str]) -> None:
 
     builtins.__import__ = guarded_import
 
-    roots = [os.path.realpath(d) for d in blocked_dirs]
 
-    def check_path(path: Any) -> None:
-        if isinstance(path, int):
-            return
-        try:
-            real = os.path.realpath(os.fspath(path))
-        except TypeError:
-            return
-        for root in roots:
-            if real == root or real.startswith(root + os.sep):
-                raise PermissionError("An edit may not read sealed or held-out data.")
+def install_file_guards() -> None:
+    """From here on, no Python-level file open succeeds, except the interpreter reading its own library's modules."""
+    real_open_code = io.open_code
 
-    real_open = io.open
-    real_os_open = os.open
-    real_listdir = os.listdir
-    real_scandir = os.scandir
+    def library_open_code(path: Any) -> Any:
+        if not _from_library(os.fspath(path)):
+            raise PermissionError("An edit may not open files.")
+        return real_open_code(path)
 
-    def guarded_open(file: Any, *args: Any, **kwargs: Any) -> Any:
-        check_path(file)
-        return real_open(file, *args, **kwargs)
-
-    def guarded_os_open(path: Any, *args: Any, **kwargs: Any) -> Any:
-        check_path(path)
-        return real_os_open(path, *args, **kwargs)
-
-    def guarded_listdir(path: Any = ".") -> Any:
-        check_path(path)
-        return real_listdir(path)
-
-    def guarded_scandir(path: Any = ".") -> Any:
-        check_path(path)
-        return real_scandir(path)
-
-    builtins.open = guarded_open
-    io.open = guarded_open
-    os.open = guarded_os_open
-    os.listdir = guarded_listdir
-    os.scandir = guarded_scandir
-    for name in ("system", "popen", "fork", "forkpty", "execv", "execve", "execvp", "execvpe", "spawnv", "posix_spawn"):
+    builtins.open = _refuse_file
+    io.open = _refuse_file
+    io.open_code = library_open_code
+    io.FileIO = _NoFileIO
+    # `_io.open` stays: the interpreter's own `open_code` calls it to read library modules. Scripts can't import `_io`.
+    _io.FileIO = _NoFileIO
+    _io.open_code = library_open_code
+    os.open = _refuse_file
+    posix.open = _refuse_file
+    for name in ("listdir", "scandir", "system", "popen", "fork", "forkpty", "execv", "execve", "execvp", "spawnv"):
         if hasattr(os, name):
-            setattr(os, name, refuse)
+            setattr(os, name, _refuse_file)
+    # `posix.listdir` and `posix.scandir` stay: the import system lists library folders with them.
+    for name in ("system", "fork", "forkpty", "execv", "execve"):
+        if hasattr(posix, name):
+            setattr(posix, name, _refuse_file)
 
 
-def load_script(path: Path) -> types.ModuleType:
-    source = path.read_text(encoding="utf-8")
+def run_script(source: str, path: Path, weights: Mapping[str, Any]) -> Any:
     module = types.ModuleType(EDIT_MODULE)
     module.__file__ = str(path)
-    code = compile(source, str(path), "exec")
-    exec(code, module.__dict__)
-    return module
+    exec(compile(source, str(path), "exec"), module.__dict__)
+    edit = module.__dict__.get("edit")
+    if not callable(edit):
+        raise Refused("The script defines no edit(weights) function.")
+    return edit(WeightView(weights))
 
 
 def check_result(result: Any, weights: Mapping[str, Any], torch: Any) -> dict[str, Any]:
@@ -209,35 +319,39 @@ def check_result(result: Any, weights: Mapping[str, Any], torch: Any) -> dict[st
 
 def main(argv: list[str]) -> int:
     job = json.loads(Path(argv[0]).read_text(encoding="utf-8"))
-    threads = int(job.get("threads", 1))
+    script = Path(job["script"])
+    source = script.read_text(encoding="utf-8")
     import torch
-    from safetensors.torch import load_file, save_file
+    from safetensors.torch import load_file, save
 
-    torch.set_num_threads(threads)
+    torch.set_num_threads(int(job.get("threads", 1)))
     torch.manual_seed(0)
     torch.use_deterministic_algorithms(True)
     weights = load_file(job["base"], device="cpu")
     for diff in job["diffs"]:
         for name, t in load_file(diff, device="cpu").items():
             weights[name] = t
-    script = Path(job["script"])
-    install_guards(torch, list(job.get("blocked", [])))
+    # The output is opened now, before the file guards go up; the script can't open anything afterwards.
+    sink = open(job["out"], "wb")  # noqa: SIM115 -- closed below, after the guards
     try:
-        module = load_script(script)
-        edit = getattr(module, "edit", None)
-        if not callable(edit):
-            raise Refused("The script defines no edit(weights) function.")
-        result = edit(WeightView(weights))
+        # Only the harness writes the job file; tests turn the scan off to prove the guards behind it.
+        if job.get("scan", True):
+            scan_source(source)
+        install_gradient_guards(torch)
+        install_file_guards()
+        result = run_script(source, script, weights)
         if torch.is_grad_enabled():
             raise Refused("The script turned grad mode back on.")
         out = check_result(result, weights, torch)
     except Refused as error:
         print(f"edit refused: {error}", file=sys.stderr)
         return REFUSED
-    except (ImportError, PermissionError, RuntimeError) as error:
+    except Exception as error:  # noqa: BLE001 -- whatever the script raised, the edit is refused
+        sink.close()  # left empty: the parent removes it
         print(f"edit refused: {type(error).__name__}: {error}", file=sys.stderr)
         return REFUSED
-    save_file(out, job["out"])
+    sink.write(save(out))
+    sink.close()
     return 0
 
 

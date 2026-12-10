@@ -1,19 +1,26 @@
 """The transcript audit (pilot spec 5.4 and 9, plan task 3.3).
 
-``harness audit <transcript.jsonl>`` searches an editor session's Claude Code transcript for anything sealed:
+``harness audit <transcript.jsonl> [--session <name>]`` searches an editor session's Claude Code transcript for:
 
-- a **sealed path**: the sealed directory, as an absolute path, as ``~/laya-work/sealed`` or ``laya-work/sealed``;
-- a **sealed seed**: each of reserved, final and held-out's seeds as a bare number (when it has six digits or more,
-  as a random seed below 2^31 almost always does), its salt, and its salted SHA-256 hash (``sha256("<salt>:<seed>")``,
-  as ``seal-init`` in ``tuning/laya/src/splits.ts`` prints it);
+- a **sealed path**: the sealed directory, absolute, as ``laya-work/sealed``, or relative (``../sealed``, ``sealed/``);
+- a **held-out source**: grammar B, the held-out family's ``energy.ts``, the repository's ``/evals/`` and
+  ``fixtures/``, and any ``--unsealed`` draw;
+- a **sealed seed**: each of reserved, final and held-out's seeds as a bare number (when it has six digits or more, as
+  a random seed below 2^31 almost always does), its salt, and its salted SHA-256 hash (``sha256("<salt>:<seed>")``, as
+  ``seal-init`` in ``tuning/laya/src/splits.ts`` prints it);
 - a **sealed Utterance**: any Utterance of a split file under the sealed directory, compared after the same
-  normalising decontamination uses (lower case, letters and digits, one space between words). An Utterance of four
-  words or more is found inside any text; a shorter one only as a whole string or a whole line, so a common short
-  phrase in a practice case doesn't void a session;
-- a **gate session command**: ``harness session-start`` or ``session-end`` run from the editor's own session.
+  normalising decontamination uses. An Utterance of four words or more is found inside any text; a shorter one only
+  as a whole string or a whole line, so a common short phrase in a practice case doesn't void a session;
+- **gradient use**: ``autograd``, ``.backward(``, ``torch.optim``, ``torch.func``, ``functorch``,
+  ``requires_grad_(True)``, ``enable_grad``, ``set_grad_enabled(True)``;
+- a **lead command**: a session start or end, ``gate-watch``, ``gate-init`` or ``lead-init``, in any spelling.
 
-It prints the number of hits of each kind and the transcript lines they are on, never what matched. Any hit voids
-the session's accepted edits (spec 5.4). The exit status is 1 on a hit.
+It also checks the transcript's queue submissions (``queue/inbox/<name>.py``) against the submissions the sealed gate
+log counted for the session: each one in the log must show in the transcript, and each one the transcript made must be
+in the log.
+
+It prints the number of hits of each kind and the transcript lines they are on, never what matched. Any hit voids the
+session's accepted edits (spec 5.4). The exit status is 1 on a hit.
 """
 
 from __future__ import annotations
@@ -31,6 +38,27 @@ from .paths import Work
 SEALED_SPLITS = ("reserved", "final", "heldout")
 SHORT_UTTERANCE = 4
 WORD = re.compile(r"[^\W_]+", re.UNICODE)
+
+SEALED_PATH_WORDS = ("laya-work/sealed", "../sealed", "sealed/", "/sealed")
+HELD_OUT = re.compile(r"grammar[-_ ]?b(?![a-z])|energy\.ts|/evals/|(?<![a-z])evals/|fixtures/|--unsealed", re.I)
+GRADIENT = re.compile(
+    r"autograd|\.backward\s*\(|torch\.optim|torch\.func\b|functorch|requires_grad_\s*\(\s*true|requires_grad\s*=\s*true"
+    r"|enable_grad|set_grad_enabled\s*\(\s*true",
+    re.I,
+)
+LEAD_COMMAND = re.compile(r"session[-_ ]?(start|end|open|close)|gate[-_ ]?watch|gate[-_ ]?init|lead[-_ ]?init", re.I)
+SUBMISSION = re.compile(r"queue/inbox/([A-Za-z0-9][A-Za-z0-9._-]{0,80}\.py)")
+
+KINDS = (
+    "sealed path",
+    "held-out source",
+    "sealed seed",
+    "sealed utterance",
+    "gradient use",
+    "lead command",
+    "gate submissions missing from the transcript",
+    "transcript submissions the gate never counted",
+)
 
 
 def normalize(text: str) -> str:
@@ -57,7 +85,7 @@ def _split_files(sealed: Path) -> Iterator[Path]:
     if not sealed.exists():
         return
     for path in sorted(sealed.rglob("*.jsonl")):
-        if path.parent.name == "gate" or "gate" in path.relative_to(sealed).parts:
+        if "gate" in path.relative_to(sealed).parts:
             continue
         yield path
 
@@ -77,7 +105,7 @@ def _utterances(value: Any) -> Iterator[str]:
 def needles_for(work: Work) -> Needles:
     sealed = work.sealed
     n = Needles()
-    n.paths = sorted({str(sealed).lower(), "laya-work/sealed", str(sealed.resolve()).lower()})
+    n.paths = sorted({str(sealed).lower(), str(sealed.resolve()).lower(), *SEALED_PATH_WORDS})
     seeds_file = sealed / "seeds.json"
     if seeds_file.exists():
         seeds = json.loads(seeds_file.read_text())
@@ -95,9 +123,8 @@ def needles_for(work: Work) -> Needles:
                     continue
                 for u in _utterances(json.loads(line)):
                     said = normalize(u)
-                    if not said:
-                        continue
-                    (n.long_utterances if len(said.split()) >= SHORT_UTTERANCE else n.short_utterances).add(said)
+                    if said:
+                        (n.long_utterances if len(said.split()) >= SHORT_UTTERANCE else n.short_utterances).add(said)
     return n
 
 
@@ -113,32 +140,43 @@ def _strings(value: Any) -> Iterator[str]:
             yield from _strings(v)
 
 
-SESSION_COMMAND = re.compile(r"harness\s+session-(start|end)\b")
-
-
 @dataclass
 class AuditResult:
     lines: int
     hits: dict[str, list[int]]
+    #: Counts behind the two cross-check kinds, which may have no transcript line to point at.
+    missing_submissions: int = 0
 
     @property
     def clean(self) -> bool:
-        return not any(self.hits.values())
+        return not any(self.hits.values()) and self.missing_submissions == 0
 
     def printable(self) -> str:
         head = "audit: CLEAN" if self.clean else "audit: HITS FOUND, the session's accepted edits are void"
         rows = [head, f"transcript lines read: {self.lines}"]
-        for kind, lines in self.hits.items():
+        for kind in KINDS:
+            lines = self.hits.get(kind, [])
+            if kind == "gate submissions missing from the transcript":
+                rows.append(f"{kind}: {self.missing_submissions}")
+                continue
             shown = ", ".join(str(x) for x in lines[:20]) + (" ..." if len(lines) > 20 else "")
             rows.append(f"{kind}: {len(lines)}" + (f" (lines {shown})" if lines else ""))
         return "\n".join(rows)
 
 
-def audit(transcript: Path, work: Work) -> AuditResult:
+def gate_submissions(work: Work, session: str | None) -> list[str]:
+    path = work.gate_state / "log.jsonl"
+    if not path.exists():
+        return []
+    entries = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    return [e["edit"] for e in entries if e.get("event") == "submission" and (session is None or e.get("session") == session)]
+
+
+def audit(transcript: Path, work: Work, session: str | None = None) -> AuditResult:
     needles = needles_for(work)
-    # A bare seed of fewer than six digits would match ordinary numbers; its salt and salted hash are still searched.
     seed_res = [re.compile(rf"(?<![0-9]){seed}(?![0-9])") for seed in needles.seeds if seed >= 100_000]
-    hits: dict[str, list[int]] = {"sealed path": [], "sealed seed": [], "sealed utterance": [], "gate session command": []}
+    hits: dict[str, list[int]] = {kind: [] for kind in KINDS}
+    submitted: dict[str, list[int]] = {}
     count = 0
     with open(transcript, encoding="utf-8") as f:
         for number, raw in enumerate(f, start=1):
@@ -153,13 +191,24 @@ def audit(transcript: Path, work: Work) -> AuditResult:
             lower = text.lower()
             if any(p in lower for p in needles.paths):
                 hits["sealed path"].append(number)
+            if HELD_OUT.search(text):
+                hits["held-out source"].append(number)
             if any(r.search(text) for r in seed_res) or any(s in lower for s in needles.secrets):
                 hits["sealed seed"].append(number)
-            if SESSION_COMMAND.search(text):
-                hits["gate session command"].append(number)
             if _has_utterance(strings, needles):
                 hits["sealed utterance"].append(number)
-    return AuditResult(lines=count, hits=hits)
+            if GRADIENT.search(text):
+                hits["gradient use"].append(number)
+            if LEAD_COMMAND.search(text):
+                hits["lead command"].append(number)
+            for name in SUBMISSION.findall(text):
+                submitted.setdefault(name, []).append(number)
+    logged = gate_submissions(work, session)
+    missing = [name for name in logged if name not in submitted]
+    hits["transcript submissions the gate never counted"] = sorted(
+        {line for name, lines in submitted.items() if name not in logged for line in lines}
+    )
+    return AuditResult(lines=count, hits=hits, missing_submissions=len(missing))
 
 
 def _has_utterance(strings: list[str], needles: Needles) -> bool:

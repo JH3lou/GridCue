@@ -2,9 +2,15 @@
 
 An edit stack is an ordered list of scripts. Replaying it runs each script in a fresh process (``edit_runner``), on
 the pinned base plus the earlier scripts' output, and keeps each script's output as a diff: the tensors it replaced.
-The weights are the base with the diffs laid over it in order. Scripts run on the CPU, one thread, with torch's
-deterministic algorithms, so replaying the same scripts twice gives byte-identical weights; ``replay_twice`` checks
-that by hash.
+The weights are the base with the diffs laid over it in order.
+
+Scripts run on the CPU, on one thread, with torch's deterministic algorithms, so replaying the same scripts twice
+gives byte-identical weights; ``replay_twice`` checks that by hash.
+
+Each run gets its own job folder, holding a copy of the script, the job file and the diff, and starts in an empty
+working folder. With ``os_sandbox`` (the gate always sets it), the process runs under macOS ``sandbox-exec``, which
+denies reads of the blocked paths, writes outside the job folder, and the network. The base weights are checked
+against their pinned hash before every replay and every assembly.
 """
 
 from __future__ import annotations
@@ -14,22 +20,24 @@ import json
 import shutil
 import subprocess
 import sys
+import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from .edit_runner import REFUSED, is_input_embedding
-from .load import WEIGHTS, read_weights, tensor_hash, weights_hash
+from .load import check_base, read_weights, tensor_hash, weights_hash
 
 if TYPE_CHECKING:
     import torch
 
 KEEP_CHECKPOINTS = 3
+SANDBOX_EXEC = "/usr/bin/sandbox-exec"
 
 
 class EditFailed(Exception):
-    """An edit script was refused, or failed."""
+    """An edit script was refused, or failed. ``message`` may quote the script's own output: the gate never prints it."""
 
     def __init__(self, script: Path, message: str, refused: bool):
         super().__init__(f"{script.name}: {message}")
@@ -39,7 +47,7 @@ class EditFailed(Exception):
 
 
 class ReplayMismatch(Exception):
-    """Two replays of the same scripts gave different weights."""
+    """Two replays of the same scripts gave different weights, or an accepted edit no longer gives its tensors."""
 
 
 @dataclass(frozen=True)
@@ -52,17 +60,18 @@ class EditResult:
 
 @dataclass(frozen=True)
 class Replay:
-    base: Path
+    base_dir: Path
+    base_sha256: str
     edits: list[EditResult]
     weights_hash: str
 
     def weights(self) -> dict[str, torch.Tensor]:
-        return assemble(self.base, [e.diff for e in self.edits])
+        return assemble(self.base_dir, self.base_sha256, [e.diff for e in self.edits])
 
 
-def assemble(base: Path, diffs: Sequence[Path]) -> dict[str, torch.Tensor]:
-    """The base weights with each diff laid over them, in order."""
-    weights = read_weights(base)
+def assemble(base_dir: Path, base_sha256: str | None, diffs: Sequence[Path]) -> dict[str, torch.Tensor]:
+    """The pinned base weights with each diff laid over them, in order."""
+    weights = read_weights(check_base(base_dir, base_sha256))
     for diff in diffs:
         for name, t in read_weights(diff).items():
             if name not in weights:
@@ -84,6 +93,25 @@ def stack_id(scripts: Sequence[Path]) -> str:
     return h.hexdigest()
 
 
+def _sb(path: Path) -> str:
+    real = str(path.resolve())
+    return real.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def sandbox_profile(job_dir: Path, blocked: Sequence[Path]) -> str:
+    """The ``sandbox-exec`` profile for one edit: no reads of the blocked paths, no writes outside the job folder,
+    no network."""
+    reads = " ".join(f'(subpath "{_sb(p)}")' if not p.is_file() else f'(literal "{_sb(p)}")' for p in blocked)
+    lines = ["(version 1)", "(allow default)", "(deny network*)"]
+    if reads:
+        lines.append(f"(deny file-read* {reads})")
+    lines += [
+        "(deny file-write*)",
+        f'(allow file-write* (subpath "{_sb(job_dir)}") (literal "/dev/null") (regex #"__KMP_REGISTERED_LIB_"))',
+    ]
+    return "\n".join(lines)
+
+
 def run_edit(
     script: Path,
     base: Path,
@@ -91,32 +119,40 @@ def run_edit(
     out: Path,
     blocked: Sequence[Path] = (),
     quiet: bool = False,
+    os_sandbox: bool = False,
+    scan: bool = True,
     timeout: float | None = 1800,
 ) -> EditResult:
-    """Runs one script in a fresh process and returns the tensors it replaced, written to ``out``."""
-    job = out.with_suffix(".job.json")
+    """Runs one script in a fresh process and returns the tensors it replaced, written to ``out``. The job folder is
+    ``out``'s parent: the script is copied there, so the process never reads the original."""
+    job_dir = out.parent
+    job_dir.mkdir(parents=True, exist_ok=True)
+    copy = job_dir / f"{out.stem}.edit.py"
+    shutil.copyfile(script, copy)
+    job = job_dir / f"{out.stem}.job.json"
     job.write_text(
         json.dumps(
             {
                 "base": str(base),
                 "diffs": [str(d) for d in diffs],
-                "script": str(script.resolve()),
+                "script": str(copy),
                 "out": str(out),
-                "blocked": [str(b) for b in blocked],
                 "threads": 1,
+                "scan": scan,
             }
         )
     )
-    proc = subprocess.run(
-        [sys.executable, "-I", "-m", "laya_harness.edit_runner", str(job)],
-        capture_output=True,
-        text=True,
-        timeout=timeout,
-        check=False,
-    )
+    command = [sys.executable, "-I", "-m", "laya_harness.edit_runner", str(job)]
+    if os_sandbox:
+        if not Path(SANDBOX_EXEC).exists():
+            raise RuntimeError("The gate runs edits under sandbox-exec, which this machine lacks.")
+        command = [SANDBOX_EXEC, "-p", sandbox_profile(job_dir, blocked), *command]
+    with tempfile.TemporaryDirectory(prefix="cwd-", dir=job_dir) as cwd:
+        proc = subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=timeout, check=False)
     if not quiet and proc.stdout:
         sys.stdout.write(proc.stdout)
     if proc.returncode != 0:
+        out.unlink(missing_ok=True)
         lines = [line for line in proc.stderr.strip().splitlines() if line.strip()]
         message = lines[-1] if lines else f"exited with status {proc.returncode}"
         raise EditFailed(script, message, refused=proc.returncode == REFUSED)
@@ -126,30 +162,35 @@ def run_edit(
 def replay(
     scripts: Sequence[Path],
     base_dir: Path,
+    base_sha256: str | None,
     workdir: Path,
     blocked: Sequence[Path] = (),
     quiet: bool = False,
+    os_sandbox: bool = False,
 ) -> Replay:
-    """Replays ``scripts`` in order on the base checkpoint in ``base_dir``. Diffs are written under ``workdir``."""
-    base = base_dir / WEIGHTS
+    """Replays ``scripts`` in order on the pinned base checkpoint in ``base_dir``. Diffs are written under ``workdir``."""
+    base = check_base(base_dir, base_sha256)
     workdir.mkdir(parents=True, exist_ok=True)
     edits: list[EditResult] = []
     for i, script in enumerate(scripts):
-        out = workdir / f"{i:04d}-{script.stem}.safetensors"
-        edits.append(run_edit(script, base, [e.diff for e in edits], out, blocked, quiet))
-    return Replay(base=base, edits=edits, weights_hash=weights_hash(assemble(base, [e.diff for e in edits])))
+        out = workdir / f"{i:04d}" / f"{i:04d}-{script.stem}.safetensors"
+        edits.append(run_edit(script, base, [e.diff for e in edits], out, blocked, quiet, os_sandbox))
+    digest = weights_hash(assemble(base_dir, base_sha256, [e.diff for e in edits]))
+    return Replay(base_dir=base_dir, base_sha256=base_sha256 or "", edits=edits, weights_hash=digest)
 
 
 def replay_twice(
     scripts: Sequence[Path],
     base_dir: Path,
+    base_sha256: str | None,
     workdir: Path,
     blocked: Sequence[Path] = (),
     quiet: bool = False,
+    os_sandbox: bool = False,
 ) -> Replay:
     """Replays the scripts twice, each time from scratch, and raises unless both give byte-identical weights."""
-    first = replay(scripts, base_dir, workdir / "a", blocked, quiet)
-    second = replay(scripts, base_dir, workdir / "b", blocked, quiet=True)
+    first = replay(scripts, base_dir, base_sha256, workdir / "a", blocked, quiet, os_sandbox)
+    second = replay(scripts, base_dir, base_sha256, workdir / "b", blocked, True, os_sandbox)
     if first.weights_hash != second.weights_hash:
         raise ReplayMismatch("Two replays of the same edit scripts gave different weights.")
     shutil.rmtree(workdir / "b", ignore_errors=True)
