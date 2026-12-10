@@ -2108,11 +2108,31 @@ export const compile = (c: CompileInput): ViewPlan => {
         picked.push(col);
         note(`${key}.column`, id, 1, "deterministic");
       }
+      // Words a Host-declared name placed belong to that column. Where "Owner or subject" is one column's name, "hide owner
+      // or subject" names that column, not Owner or Subject as well, so a provider's pick of those stays out. A name the
+      // part also says outside the other column's words is the User's (live real-Host fix).
+      const placedByAnother = (col: ColumnDescriptor) => {
+        const spans = own.filter((m) => m.columnId !== col.id && m.valueId === undefined && !m.ambiguous);
+        if (spans.length === 0) return false;
+        const at = [col.label, ...(col.aliases ?? [])].flatMap((name) =>
+          [...clause.text.matchAll(new RegExp(String.raw`(?<![\p{L}\p{N}])${escapeRegExp(name.toLowerCase())}(?![\p{L}\p{N}])`, "gu"))].map(
+            (m) => ({
+              start: m.index,
+              end: m.index + m[0].length,
+            }),
+          ),
+        );
+        return at.length > 0 && at.every((w) => spans.some((m) => m.start <= w.start && w.end <= m.end));
+      };
       for (const p of res.columns) {
         const answerKey = `${key}.column.${p.id}`;
         const col = column(p.id);
         // A column the provider read as the rows stays out, whatever its column score (review fix).
         if (!col || mentionedColumns.includes(p.id) || readAsRows.has(p.id)) continue;
+        if (answers[answerKey] === undefined && placedByAnother(col)) {
+          evidence.push({ key: `dropped:${key}.column`, selectedId: p.id, confidence: p.confidence, source: "deterministic" });
+          continue;
+        }
         if (answers[answerKey] !== undefined) {
           if (answers[answerKey] === p.id) {
             picked.push(col);
