@@ -96,6 +96,51 @@ describe("a count the provider gives no change", () => {
     expect(s.status).toBe("unsupported");
   });
 
+  // Live on a real Host, Jev tied "households" to the household name column (0.73-0.80) when the rows were households.
+  // A count ranks rows by size, so "top 5 households" never sorts by a name: it sorts by the Host's main value column,
+  // or asks which column (2026-12-10).
+  const households = defineSchema(
+    [
+      { id: "householdName", label: "Household name" },
+      { id: "advisor", label: "Advisor" },
+      { id: "totalValue", label: "Total market value", kind: "currency" as const },
+    ],
+    { rowNoun: "household", defaultMeasure: "totalValue", columns: { householdName: { entity: "household" } } },
+  );
+  const namesTheRows: [string, Part][] = [
+    [
+      "a sort role for the name column",
+      { families: [low("sort")], roles: [{ columnId: "householdName", family: "sort", confidence: 0.78 }] },
+    ],
+    [
+      "a middling name column and a sort role",
+      {
+        families: [low("sort")],
+        columns: [mid("householdName")],
+        roles: [{ columnId: "householdName", family: "sort", confidence: 0.78 }],
+      },
+    ],
+    ["a confident name column", { families: [low("sort")], columns: [hi("householdName")] }],
+    ["a confident sort of a confident name column", { families: [hi("sort")], columns: [hi("householdName")] }],
+  ];
+  it.each(namesTheRows)("never ranks rows by their name column, given %s", async (_, part) => {
+    const cue = createGridCue({ adapter: createRowsAdapter({ schema: households }), provider: scripted([part]) });
+    await cue.propose("show the top 5 households");
+    const s = cue.getState();
+    const sorts = s.plan?.operations.flatMap((op) => (op.type === "sort.set" ? op.sorts.map((x) => x.columnId) : [])) ?? [];
+    expect(sorts).not.toContain("householdName");
+    expect(s.status === "needs_clarification" || sorts.includes("totalValue")).toBe(true);
+  });
+
+  it("sorts rows the count names by the Host's main value column when only a role points at their name column", async () => {
+    const cue = createGridCue({ adapter: createRowsAdapter({ schema: households }), provider: scripted([namesTheRows[0][1]]) });
+    await cue.propose("show the top 5 households");
+    expect(cue.getState().plan?.operations).toEqual([
+      { type: "sort.set", sorts: [{ columnId: "totalValue", direction: "desc" }] },
+      { type: "limit.set", count: 5 },
+    ]);
+  });
+
   it("leaves a part with no count as it was: a direction alone is still asked about", async () => {
     const s = await propose("largest first", [{ families: [low("sort")] }]);
     expect(s.plan?.clarifications[0]?.prompt).toMatch(/^I'm not sure what to change for “largest first”\./);
