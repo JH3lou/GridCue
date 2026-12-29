@@ -25,6 +25,14 @@ pnpm install
 | `pnpm dev:vite`, `pnpm dev:next` | Rebuild the package and start an example. `examples/ag-grid` has no root script: `pnpm build`, then `pnpm --filter @gridcue-internal/example-ag-grid dev` |
 | `pnpm registry:build` | Writes the shadcn registry JSON to `registry/dist/r` |
 
+## View npm downloads
+
+Run `pnpm dev:admin` and open [the local dashboard](http://127.0.0.1:5174). Stop it with Ctrl+C. It binds only to this machine and stays out of the public Site. No account or key is needed.
+
+The browser reads public npm counts for `gridcue` through npm's last available UTC day. Repeat downloads and automation can contribute. The chart compares equal periods when available. The version breakdown always covers npm's latest week and can update separately.
+
+The browser saves the last verified history locally and rechecks on the next UTC day when you open the dashboard. Use **Refresh** for a new check. If npm is unavailable, the dashboard identifies the saved result and its coverage date. Clearing site data removes the cache.
+
 ## Using your Jev key
 
 Put `JEV_API_KEY=…` in the git-ignored `.env.local` at the repo root, or export it in your shell (the shell wins). Both examples, `pnpm eval:live`, and `pnpm test:live` read that one file; `pnpm test` never does. Only server code reads it: the examples' `/api/gridcue` endpoints, the eval CLI, and the live test. `pnpm check:bundles` fails if it ever reaches a browser bundle.
