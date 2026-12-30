@@ -1,6 +1,6 @@
 # A change the words say and the provider is sure of
 
-**Status:** proposed (2026-12-30). Not yet built.
+**Status:** accepted by the owner (2026-12-30). Not yet built.
 
 "Hide concentration where market value is over $1m" asks "I'm not sure what to change for …" about both of its parts with Jev. A person would ask about one thing at most: no column on that grid is called "concentration".
 
@@ -15,7 +15,7 @@ Both family scores sit below `clarify` (0.65), so neither part has a change to w
 - ADR 0014 lets a change-type answer of 0.6 or more promote a family only from the middle band, from `clarify` to `ready`.
 - ADR 0012 keeps the bands themselves fixed until the larger eval set backs a change.
 
-## What is proposed
+## What is decided
 
 Two rules, each a reading that code and the provider must agree on. The bands stay as they are.
 
@@ -44,7 +44,7 @@ The word check is the guard: a confident change type alone never makes a change.
 
 Negation has its own rules. "Don't show …" already asks before this point. "Don't hide …" and "never sort …" need their own held-out cases.
 
-## Evidence needed before accepting
+## Evidence needed before it ships
 
 - **A held-out set of at least 12 cases, written before the code.**
   - It includes each family's words with low family scores and a confident change type.
