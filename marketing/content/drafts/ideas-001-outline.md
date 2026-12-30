@@ -3,176 +3,247 @@ publication: ideas
 number: 1
 status: draft
 owner_approved: no
-claims: [C-VIEW, C-PREVIEW, C-ATOMIC, C-UNDO, C-CLOSED, C-ASK, C-AUDIT, C-KEYLESS, C-PROVIDERS, C-ROWS, C-LAYA, C-CLEF, C-CONFIDENCE, C-ROUTE, C-SETUP, C-BAR]
+claims: [C-VIEW, C-PREVIEW, C-ATOMIC, C-UNDO, C-CLOSED, C-ASK, C-PROVIDERS, C-ROWS, C-LAYA, C-CLEF, C-CONFIDENCE, C-ROUTE, C-SETUP, C-BAR]
 ---
 
-# The Cost of a One-Word Answer
+# One Input, Five Kinds of Intelligence
 
-*When a classifier is enough, and where a generative model helps.*
+*How human judgment, deterministic code, classification, extraction and generative models can share one interface.*
 
-Ideas 001 · Annotated outline for a 2,350-word essay
+Ideas 001 · Annotated outline for a 2,400-word essay · working title (see the editorial notes)
 
-> This outline combines #79 and #81, after the owner's reviews of both on 2026-12-30. Its base is #79's final revision. From #81 it adds the wider range of models, the independent benchmark, the other costs of generation, the data boundary, other projects working on this, and the owner's fuller closing. The editorial notes at the end list where each part came from.
+> This revision restructures the combined outline around the owner's direction of 2026-12-30. The continuous experience is the central narrative: four requests made from one input field. The economics come later, to explain why that experience is practical. The thesis is stated as an architectural argument, with each empirical claim limited to where its evidence applies. The model survey is cut to the few models the argument needs.
 
-## 1. The cost of classifying a million news stories · 300 words
+## The essay's argument
 
-Suppose you’re building a news app. You send a headline and a short description to a large language model and ask it to reply with a single word, like “sports.” You’ve cut the answer down to the shortest label your app can use. You’re still paying the model to read every story and the instructions that go with it.
+A person should be able to ask for a view, an investigation, a calculation or a conversation from the same input field, without first choosing between a search box, a reporting tool, an AI assistant, a calculator and a messaging app. Software can offer that if it treats "which of these is the person asking for?" as a decision with a known set of answers. It then hands each request to the part built for it: deterministic code for views and arithmetic, classification and extraction for reading the request, a generative model for open investigation, and a person for judgment and conversation. Where the possible answers are known in advance, published comparisons find decision and extraction models much cheaper and faster than generative ones. That is what makes this practical on every request.
 
-In [a 2026 preprint on news classification](https://arxiv.org/html/2602.06370v1), GPT-4o returned just one token per story on average. The researcher estimated that classifying a million stories would cost $276 with GPT-4o and $5.73 with a version of DistilBERT trained to pick the topic. The median wait per story was 411 milliseconds for GPT-4o and 108 for DistilBERT.
+## 1. The request that used to take a week · 220 words
 
-Those estimates cover the cost of running the models on the AG News dataset. The researcher gave GPT-4o no worked examples and assumed steady use of the server running DistilBERT. A team handling a few hundred stories a week might spend more training and hosting its own classifier than it saves.
+A sales leader used to send a request like "Can you pull the deals over $50,000 that slipped into next quarter, and tell me why?" to an analyst or the data team. Someone wrote a query, exported a spreadsheet, chased the account owners for reasons, and sent a summary back. That took hours, and sometimes weeks if the report had to be built first. Many developers have been on one side of that exchange or the other: building the report, or being asked for it.
 
-The bill isn’t the only cost. A generative model can give different answers to the same request: [Thinking Machines](https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/) sent one prompt to Qwen3-235B 1,000 times at temperature 0 and got 80 different completions. Asking for structured output narrows the answer, but [JSONSchemaBench](https://arxiv.org/abs/2501.10868) found that structured-output tools still fail on many real-world schemas.
-
-**When your app already knows the possible answers, test a classifier before paying a generative model to write one.**
-
-## 2. People describe the result they want · 240 words
-
-People make small judgments when they use software, whether they’re talking to a frontier model or clicking through a dashboard. A sales manager who wants to see which deals fell out of this quarter’s forecast has to decide which date to filter, which previous forecast to compare it with and how to group the results.
-
-Before generative AI became widely available, a team building that report might offer a few fixed views, hire specialists to configure each customer’s rules or use a business process management tool to draw the decision tree. A visual editor could save developers some coding, but someone still had to add a branch for each exception and update the rules whenever the business changed.
-
-The same problem turns up when a marketer wants prospects who opened three emails but never booked a call, an executive wants regions that missed plan twice in a row, or an engineer wants packages whose downloads doubled this quarter. Each person can describe a useful result in one sentence, even if getting it means combining filters across several menus.
-
-## 3. A classifier and a few rules can finish the job · 360 words
-
-> Show deals over $50,000 that moved out of this quarter, grouped by owner
-
-The sales app compares Friday’s forecast with today’s. A deal that moved from June 6 to June 13 still belongs in the quarter. A deal that moved from June 30 to July 1 falls out. The app records that distinction in a field called Forecast change.
-
-A classifier can identify the request to filter and group the deals, while an extractor can locate “$50,000” in the sentence. Code converts the amount to a number and treats “over” as a strict comparison, so a deal worth exactly $50,000 stays out. Once the application has the correct filters and grouping, calling another model won’t improve the view.
-
-GridCue is one way to build this interaction. Its [coding agent skill](../../../skills/gridcue/SKILL.md) helps developers connect the grid, map familiar terms to columns and declare permitted values. For example, the developer can tell GridCue that “rep” means Owner. The provider picks from the options the developer supplied, and GridCue builds and checks a plan before showing this preview.
+Now the leader types the first half of that request into the pipeline grid. In our run with Jev [confirm in the live run], the application answered with a preview of exactly what it would change:
 
 ```text
-Filter Forecast change to Moved out of this quarter
+Filter Forecast change to Slipped into next quarter
 Filter Amount above $50,000
-Group by Owner
 
 No records will be changed.
 ```
 
-The manager can cancel or apply all three changes together. GridCue checks the view again before applying and allows undo while that change is still current. The manager can inspect the deals or change a filter directly in the table. That pairing of an automated step with direct control is an old idea. Eric Horvitz described it in [1999](https://erichorvitz.com/chi99horvitz.pdf) as coupling automated services with direct manipulation.
+Nothing changes until the leader applies it, and the change can be undone. The answer is a view the leader can sort, open and adjust, available as soon as the request is typed rather than after someone else's working day. [The owner's measured latency figure goes here.]
 
-The deals themselves never go to the model. GridCue sends the provider the request, the columns and values the developer chose to expose, and a summary of the current view. The rows stay in the app.
+## 2. Four requests from one input field · 300 words
 
-## 4. Unusual wording and missing information need different responses · 300 words
+The second half of the leader's request ("tell me why") is a different kind of request, and so are the two that usually follow it. The essay's central table, verbatim from the owner:
 
-Suppose a manager dictates “The ones we moved out of this quarter, can I get those rep by rep?” In our test, GridCue couldn’t place “rep by rep” and asked the manager to rephrase that part. Here the application could instead ask a generative model to restate the request once, keeping every condition the manager specified. A possible rewrite is “Group deals that moved out of this quarter by rep.” The manager can check the wording before the application submits it for classification. The same checks and preview still apply.
+| What I ask | What I expect |
+| --- | --- |
+| Show me deals over $50,000 that slipped into next quarter. | A filtered, interactive view |
+| Why did these deals slip? | An investigation grounded in the available evidence |
+| What would happen to our forecast if half of them closed? | A calculation using explicit assumptions |
+| Let me talk to Maya about the largest one. | A conversation with a person |
 
-“Show me the big deals” presents a different problem. If the team has never defined “big,” a rewrite that inserts $50,000 invents a business rule. The person needs to supply the amount.
+Today each row lives in a different product: a reporting tool, an AI assistant, a spreadsheet, a messaging app. The person has to decide which tool fits before expressing what they want, and has to carry the context between tools by hand.
 
-GridCue uses [confidence thresholds](../../../apps/site/content/docs/concepts/providers-and-confidence.mdx) for individual provider answers. By default, a score of 0.85 or higher lets GridCue use an answer. A score of at least 0.65 but less than 0.85 can prompt a clarification. Below 0.65 it discards the answer. A high score never authorizes a change. Developers can tighten these thresholds after testing the phrases people actually use.
+The person shouldn't have to choose the tool first. The software should recognize which experience the person is asking for, and keep track of which deals "these" and "the largest one" refer to as the person moves from one request to the next. The rest of the essay takes the four rows in turn, then shows how software can recognize which row a request belongs to, and why that has become practical.
 
-## 5. Different models answer different parts of the request · 380 words
+## 3. Developers used to build every path by hand · 300 words
 
-[TypeSafe’s Jev](https://docs.typesafe.ai/primitives/choice.md) and [Laya](https://huggingface.co/convaiinnovations/laya) can assign probabilities to choices the developer supplies. [Cloudflare’s Clef](https://huggingface.co/Cloudflare/clef) uses a Qwen model to read the input and scores the allowed answers together. [Nace.AI’s Drex](https://github.com/nace-ai/drex-decision-models) answers the same kind of typed question. These models range from Laya’s 421 million parameters to Clef’s 27 billion, so a model that doesn’t generate text isn’t necessarily small. Several of them accept the same request format.
+For decades, developers have been responsible for anticipating the ways people might interact with software and implementing each one explicitly. A request like the leader's became a decision tree that someone identified, coded and maintained. Vendors offered three ways to reduce that work, each with a cost:
 
-Other models handle other parts of the job. For sales notes, [GLiNER2](https://aclanthology.org/2025.emnlp-demos.10/) can identify people and dates, and [NuExtract](https://numind.ai/blog) turns text into structured fields. [Qwen3-Reranker](https://huggingface.co/Qwen/Qwen3-Reranker-0.6B) can rank the notes by relevance to a question, and [Qwen3-Embedding](https://qwenlm.github.io/blog/qwen3-embedding/) lists classification among its uses. Older techniques still work too: a fine-tuned encoder such as ModernBERT, a few-shot classifier trained with SetFit, or a zero-shot classifier built on natural-language inference. In [one study across several classification tasks](https://arxiv.org/abs/2406.08660), fine-tuned encoders outperformed zero-shot GPT-3.5, GPT-4 and Claude Opus on the tasks they were trained for.
+- fixed views that limited what people could ask;
+- business process management tools that needed less code but grew into logic nobody could follow;
+- professional services that built and maintained the rules for each customer.
 
-On the one independent comparison of decision models, Artificial Analysis’s [Decision Index](https://artificialanalysis.ai/articles/decision-index-v2) of November 2026, the best general LLMs still scored a few points higher. The decision models were far cheaper and faster: about $102 per million tasks for the top decision model, against $1,530 and $6,240 for two leading LLMs, and between 92 and 275 milliseconds per task for the decision models listed, against 11 seconds for GPT-6 Luna.
+Generative AI offered a way around the constraint. A model could accept a request nobody had anticipated. It also added cost on every request, answers that can vary from one run to the next, and code to parse and check whatever the model writes. Classification and extraction models solve parts of the same problem another way. When the application already knows the possible answers, a model can choose among them and report how confident it is, without writing anything.
 
-GridCue 0.3.0 ships with a Jev integration. You can also run GridCue with Laya locally or on your own servers by connecting a compatible client to the Jev provider. We’re editing Laya’s open weights to specialize it for grid requests. Clef support is planned. We haven’t tested GridCue with Clef yet.
+That is the opening for all four rows. The application declares what it can do, and models help decide which of those things the person meant.
 
-## 6. One input for the grid, the assistant and a colleague · 360 words
+## 4. The view: classification, extraction and code can often finish the job · 380 words
 
-One user built GridCue into an input field that lets people change a view, ask an AI assistant a question or start a conversation with a colleague. Here’s a simplified example with fictional deals.
+The first row often needs no generative model. A classifier recognizes a request to filter. An extractor finds "$50,000", and code turns it into a number and treats "over" as a strict comparison. "Slipped into next quarter" is one of the values the application declared for its Forecast change column. The developer also declared "slipped" as another name for that value, so the request matches.
 
-The manager selects Maya’s deal, the one that moved to July, and types “Why did this one move?” The application opens an AI chat beside the grid. With permission to read the deal notes, the assistant finds a request for a revised quote on Friday and a note on Monday saying the buyer’s approver is away until July 1. It can cite both notes and explain that neither confirms why the date changed.
+GridCue is one way to build this. Its coding agent skill helps a developer:
 
-From chat, the manager can ask “Show deals that moved out of this quarter, grouped by owner” to see the full list without the $50,000 cutoff. The app brings up a fresh grid preview. If the manager types “Let me talk to Maya,” the app offers to open a conversation with her. The manager confirms the recipient and chooses what to send.
+- connect the grid;
+- map the words people use to columns;
+- declare the values each column allows.
 
-GridCue handles the view. It can report when a request includes something outside that scope, such as navigation or a workflow action. The surrounding application decides which options to offer and checks permission separately for each. A request the grid can’t handle is never permission to pass its contents to a chat service.
+The provider picks among those declared options. GridCue builds and checks a plan, shows the preview, checks it again when the person applies it, and lets them undo it. The deals themselves never go to the model. GridCue sends the request, the columns and values the developer exposed, and a summary of the current view.
 
-## 7. Measuring the cost of a correct result · 330 words
+**Who defines "slipped".** The business defines it, and the application records it in the Forecast change column. If the app had defined it only as "close date moved later", a deal that moved by a week inside the quarter would also appear. GridCue can't recover a distinction the application never declared.
 
-In an issue tracker, a classifier can choose the affected component, an extractor can identify the version number and code can check the release history. When a developer asks how two regressions might be connected, a generative model can compare the reports and propose a test. [Home Assistant’s Assist](https://www.home-assistant.io/blog/2025/02/13/voice-chapter-9-speech-to-phrase/) offers another design to try. It can handle familiar requests locally before consulting a language model.
+## 5. Unusual wording and missing information need different responses · 300 words
 
-To test this approach in your own app, run the same requests through a generative model alone and through a classifier that calls the generative model only when needed. Count errors and retries, measure median and 95th-percentile response times, and divide the total cost of each approach by the number of tasks it completed correctly. If most requests still reach the generative model, the classifier may just add another delay. When enough requests stay on the cheaper path, the combination can beat both models alone: [one study](https://arxiv.org/abs/2610.24260) combined a fine-tuned RoBERTa with GPT-3.5 and reached a higher F1 score than either, at 4.4% of GPT-3.5’s cost.
+This section comes from #79. The owner singled it out: "should for sure include this topic".
 
-On a grid, test repeatability by applying the same checked operations to the same starting view twice. Test consistency by asking for “above $50,000” and “over fifty grand” and comparing the filters. In our test, GridCue filtered the first and asked about the second, which is the safe failure. For traceability, GridCue’s optional audit handler can connect an applied change and its undo by plan ID without recording the person’s words.
+- **Unusual wording.** Suppose the leader dictates "The ones we moved out of this quarter, can I get those rep by rep?" In our run [confirm with Jev], GridCue couldn't place "rep by rep" and asked the leader to rephrase that part. This is where a small, bounded generative step can help. The application asks a generative model to restate the request once, keeping every condition the person specified: "Group deals that moved out of this quarter by rep." The person can check the wording before it goes to classification, and the same checks and preview still apply.
+- **Missing information.** "Show me the big deals" is a different problem. In our run [confirm with Jev], GridCue asked: "What should 'show me the big deals' filter on? Include a value, such as an amount or a category." If the team has never defined "big", a rewrite that inserts $50,000 invents a business rule. A more capable model can't fix that. The person needs to supply the amount.
+- **Confidence thresholds** decide which case applies to each answer. By default, GridCue:
+  - uses a provider's answer at 0.85 or above;
+  - asks the person between 0.65 and 0.85;
+  - discards anything lower.
 
-## 8. Other projects take different approaches · 200 words
+  Developers can make these stricter after testing the phrases people actually use. A high score never authorizes a change by itself, because the plan is still checked and previewed.
 
-Other projects let people change an application in plain language, and they differ in what the model is allowed to produce. In [AG Grid’s AI Toolkit](https://www.ag-grid.com/javascript-data-grid/ai-toolkit/) and [MUI X’s AI Assistant](https://mui.com/x/react-data-grid/ai-assistant/), a language model writes the grid’s new state, which the app then applies. [json-render](https://github.com/vercel-labs/json-render) and Google’s [A2UI](https://github.com/google/A2UI) let a model generate interface descriptions from a fixed catalog of components. [CopilotKit](https://github.com/CopilotKit/CopilotKit) can limit an agent to components the developer registered. [semantic-router](https://github.com/aurelio-labs/semantic-router) picks among declared routes, and its newer versions can pass the choice to a decision model. Each makes a different trade between what the model may write and what the application decides. Reading them side by side is a good way to choose where that line belongs in your own product.
+The lesson carries into the next three rows: a rewrite can fix how something was said, but only a person can supply what was never decided.
 
-## 9. The agentic operating system · 170 words
+## 6. The investigation: generative reasoning grounded in evidence · 260 words
 
-We think the agentic operating systems people will use bring together human judgment, classification and extraction models, generative models and deterministic rules, each doing the part it does best. To the person, they should feel like one system. You should be able to move from a forecast to a question to a conversation without explaining the deal three times. The software can remember which deal you meant while leaving you in control of which details Maya gets to see.
+"Why did these deals slip?" has no answer the application can list in advance. This is where a generative model earns its place.
 
-The useful question for a developer is where an application needs judgment, and the smallest kind of intelligence that can supply it. Often the answer isn’t a language model. Sometimes all you need is a decision.
+With permission to read the deal notes, a model can do three things:
+
+- set out the explanations the evidence supports;
+- cite each note it relied on;
+- say what the notes don't establish.
+
+In the fictional example, Maya's notes show a request for a revised quote on Friday, and a note on Monday saying the buyer's approver is away until July 1. The model can report both and say that neither confirms why the date changed.
+
+The other kinds of intelligence still help here:
+
+- An extraction model can pull dates and names out of notes before the generative step.
+- A reranker can put the relevant notes first.
+- If the CRM already records a reason code, showing it may settle the question without any generation.
+
+The generative model handles the part that needs new sentences, and nothing else.
+
+## 7. The calculation: explicit assumptions · 260 words
+
+"What would happen to our forecast if half of them closed?" looks like arithmetic, but "half" can mean several things:
+
+- half of the deals by count, or half of the value;
+- which half;
+- closing at full value or at a discount;
+- in which quarter.
+
+Like "big", that is a judgment the person has to make. A more capable model can't settle it.
+
+The useful answer states its assumptions and lets the person change them:
+
+- a generative model can propose the likely readings;
+- the person picks one;
+- deterministic code does the arithmetic on the deals in the current view;
+- the result shows each assumption beside the number it produced.
+
+The same request then gives the same number every time, and anyone can check how it was reached. GridCue doesn't do this calculation. It is a view tool, and the surrounding application owns the arithmetic. The point of this row is the pattern: a model proposes, the person decides, and code computes.
+
+## 8. The conversation: a person · 160 words
+
+"Let me talk to Maya about the largest one" needs a colleague, not a model. The application can work out which deal is "the largest one" from the current view. It offers to open a conversation with Maya, and lets the leader confirm the recipient and choose what to send. Permission to read a note isn't permission to share it, so the application checks the two separately. Nothing is sent until the leader sends it.
+
+## 9. Recognizing which experience the person wants · 320 words
+
+Choosing among the four rows is itself a decision with a known set of answers: a view, an investigation, a calculation, a conversation, or "not sure". That makes it a good job for a decision model, gated by the same kind of confidence thresholds. When the model isn't sure, the application asks the person which they meant, which takes one click.
+
+GridCue doesn't make this decision. In our run [confirm with Jev; its answer to these three may differ], it previewed the first request and answered each of the other three with "I'm not sure what to change … Try asking to filter, sort, group, or show or hide columns." That is the right behavior for a view tool, and it shows where the boundary sits. The application recognizes the experience first, and hands view requests to GridCue. GridCue reports some parts of a request it won't handle, such as navigation or a workflow action, by category, so the application can offer something else (C-ROUTE).
+
+One user built GridCue into an input field that works this way, with views, an AI assistant and conversations with colleagues behind one box (C-BAR). The essay shows it through an interactive, scripted example with fictional deals, labelled as a simulation. Home Assistant's Assist is a public example of the same idea in another domain: it handles familiar requests locally before turning to a language model.
+
+## 10. Why this is practical now · 320 words
+
+A router like this runs on every request, so its cost and speed matter more than any single answer's.
+
+**Published comparisons,** each with its scope stated:
+
+- **A 2026 preprint on news classification (AG News).** GPT-4o returned one token per story. The estimated cost was $276 per million stories, against $5.73 for a fine-tuned DistilBERT. The median times were 411 against 108 milliseconds. The researcher assumed steady use of the classifier's server and left training out.
+- **Artificial Analysis's Decision Index (November 2026).** Decision models cost far less and answered in a fraction of the time of leading LLMs. The best general LLMs still scored a few points higher on accuracy.
+- **Variation between runs.** Thinking Machines sent one prompt 1,000 times at temperature 0 and got 80 different completions.
+
+None of these measures grid requests, so the essay presents them as evidence about the kind of task, not about GridCue. GridCue's own numbers come from the owner's new measurements.
+
+**The models, kept to the few the argument needs:**
+
+- TypeSafe's Jev, the first of what TypeSafe calls System One models, answers typed questions with probabilities. GridCue 0.3.0 ships with it.
+- Laya, from Convai Innovations, is open-weights. GridCue can be run on it locally or on your own servers, and we're working on a version of Laya edited for grid requests.
+- Cloudflare's Clef answers the same kind of question. GridCue hasn't been tested with it, and support is planned.
+
+## 11. The objection: generative models keep getting better · 280 words
+
+An experienced AI engineer will object that generative models are getting cheaper, more capable and easier to integrate every quarter, and that one model is simpler than several.
+
+Part of that is true, and the essay should say so:
+
+- For a lightly used feature whose requirements keep changing, one generative model with a fixed output format may be simpler to maintain.
+- If the classifier passes most requests on anyway, people wait for two models, and the application pays for both.
+- On general benchmarks, the best LLMs are still somewhat more accurate.
+
+The response is practical rather than absolute:
+
+- **Measure it.** Replay representative requests through both designs. Count wrong results, questions and retries, measure median and 95th-percentile time, and divide total cost by tasks completed correctly.
+- **Keep the decision behind a typed question,** with declared answers. Then the model behind it can change from a generative one to a decision model as volume grows, or back, without touching the rest of the application.
+- **Combine the two where it pays.** One study combined a fine-tuned classifier with GPT-3.5 and got a better F1 score than either, at a small fraction of GPT-3.5's cost.
+
+## 12. Closing · 150 words
+
+The more interesting change isn't that one kind of model is cheaper than another. It's that software can now meet a person at the level of what they're trying to do. The person asks once, in their own words, and the right combination of human judgment, deterministic code, classification, extraction and generative reasoning does the work, each part where it fits. The economics explain why it's practical. The experience is the reason to build it.
 
 ## Editorial notes
 
-**Title.** "The Cost of a One-Word Answer" (from #79) is the working title. It is concrete, and it names the opening example. #81 proposed "Overqualified", subtitled "Your LLM is picking from a list." That is shorter, but it is a figure of speech, which the owner's review of #79 warned against. The owner chooses.
+**The argument, as stated above.** It replaces #81's "Most of the AI inside an application is picking from a list…", which made broad claims the evidence doesn't establish universally (feedback relayed by the owner, 2026-12-30). Every empirical sentence is limited to where its source applies.
 
-**Figures.** The P2 spec plans three figures. Revised briefs:
+**Title.** The audience is developers, so the title should be technical and relevant, not catchy for end users. The owner rejected both "The Cost of a One-Word Answer" and the long "Intelligence Between Intent and Action" pairing.
 
-1. A generated answer and a choice from supplied options, both checked by the application.
-2. The two close dates followed through the app's definition of Forecast change into the preview.
-3. One input field leading to a grid view, an AI conversation or a colleague, with a mark at each point where the person chooses what crosses over.
+| Title | Subtitle |
+| --- | --- |
+| **One Input, Five Kinds of Intelligence** (proposed) | How human judgment, deterministic code, classification, extraction and generative models can share one interface |
+| Stop Making Users Pick the Tool | One input field, routed to rules, classifiers, LLMs and people |
+| The Intent Router | Recognizing which experience a person is asking for |
 
-Drop figure 3 if the interactive example shows the same thing.
+**What was cut, and where it goes.** The wider survey moves to the source registry, and could become a Blog post: Drex, NuExtract, Qwen3-Embedding, ModernBERT, SetFit, NLI classifiers, semantic-router, CopilotKit, A2UI, json-render, AG Grid's AI Toolkit and MUI X's AI Assistant. The JSONSchemaBench paragraph and the Horvitz citation are cut for length. Either can return if the draft runs short.
 
-**Proposed interactive example for section 6.** One screen with synthetic deals lets readers try:
+**Figures.**
 
-- the view request;
-- an uncertain phrase;
-- a question about a deal;
-- a return to the grid;
-- a request to talk to Maya.
+1. The four requests entering one field, each reaching its destination, with the router marked as a decision.
+2. The view request, followed through the app's definition of Forecast change to the preview.
+3. The calculation, with its assumptions shown beside the number.
 
-Label it as a scripted simulation. No model runs, no message leaves the page, and no real records appear. This adds an `<IntentBarDemo>` component to the P2 spec.
+The interactive example in section 9 may replace figure 1.
 
-**Reproduction.**
+**Interactive example.** One screen with synthetic deals. The reader can try:
 
-- **Setup:** GridCue 0.3.0, the Rows Adapter and the rule-based Mock Provider, on 2026-12-30.
-- **Schema:** a synthetic schema that declares:
+- the four requests;
+- "Show me the big deals";
+- an unclear phrase that the router asks about.
+
+It is scripted, with no model, no network and no real records, and labelled as a simulation. This adds `<IntentBarDemo>` to the P2 spec.
+
+**Runs the essay needs.** The owner ruled on 2026-12-30 that the essay says nothing about the Mock Provider. Every quoted result must come from a live provider run, with the provider and version stated, and each live run needs the owner's go.
+
+- **Setup:** GridCue at the version current at publication, with the Rows Adapter and Jev. Run Laya too if the owner wants it.
+- **Schema:** a synthetic sales schema with:
   - one deal per row;
-  - Forecast change with two values, "Moved out of this quarter" and "Still in this quarter";
+  - Forecast change, with "Slipped into next quarter" (aliases "slipped" and "moved out of this quarter") and "Still in this quarter";
   - Amount as the default currency column;
-  - Owner as text, with the alias "rep".
-- **Data:**
-  - Two $80,000 deals use the dates in section 3.
-  - A third deal, worth exactly $50,000, crosses the quarter boundary.
-  - Only the $80,000 July deal qualifies.
-- **Results, rerun independently on #81's branch the same day:**
-  - The section 3 request gives the preview shown.
-  - The dictated request in section 4 asks to rephrase "rep".
-  - The suggested rewrite previews "Filter Forecast change to Moved out of this quarter; group by Owner".
-  - "Show me the big deals" asks for a value.
-  - "Above $50,000" filters, and "over fifty grand" asks.
-- **For readers to rerun these,** add this schema as a fixture in `fixtures/sales/`, next to wealth and ledger.
-- **What is illustrative:** the conversations and the rewrite step itself.
+  - Owner, with the alias "rep".
+- **Requests to run:**
+  - the four requests in section 2;
+  - "Show me the big deals";
+  - the dictated "rep by rep" request and its rewrite;
+  - "above $50,000" and "over fifty grand", for the consistency test.
+- **What each run decides:**
+  - Section 1's preview stays only if Jev produces it.
+  - Sections 5 and 9 quote whatever Jev actually does.
+  - If Jev handles a request differently, the text changes. The run does not get rerun until it agrees.
+- **For readers to rerun these,** add the schema as `fixtures/sales/`.
+- **What is illustrative:** the investigation, the calculation, the conversation and the router.
 
-**Evidence.** [Claims](../../CLAIMS.md) · [Sources](../../operations/source-registry.md) · [Original notes](intelligence-without-generation.md) · [Earlier draft](ideas-001-intelligence-without-generation.mdx).
+**What GridCue does and doesn't do, for the writer.**
 
-- Reserve GridCue performance figures for a new, documented run, using the owner's updated numbers. The news study and the Decision Index measure different tasks.
-- Before review, recheck these against their primary pages:
-  - Clef's base model names;
-  - NuExtract's licences;
-  - every project in section 8.
+- **It does:** the view in row 1, the question for "big", confidence thresholds, and categories for navigation and workflow actions.
+- **It doesn't:**
+  - recognize investigations, calculations or conversations;
+  - calculate what-ifs;
+  - open chats.
 
-  `CLAIMS.md` requires a fresh check before any comparison.
+Never imply otherwise.
 
 **Kept out:**
 
-- untuned Laya results and pilot links (owner's ruling on #81);
-- Cloudflare's scores comparing Clef with Jev;
-- Karpathy's "autonomy slider", which was seen only in transcripts;
-- Tambo, archived on 2026-12-22;
-- the full argument about agents submitting their own plans, saved for a later essay.
-
-**Where each part came from.**
-
-- **#79:** sections 1 to 4, 6 and 7 as written; the sales example and its reproduction; the claims rows C-BAR, C-SETUP, C-CLEF and the reworded C-PROVIDERS.
-- **#81:**
-  - in section 1, the paragraph on nondeterminism and schemas;
-  - in section 3, the Horvitz sentence and the data boundary;
-  - in section 4, the real run of the dictated phrase;
-  - in section 5, the wider set of models and the Decision Index;
-  - in section 7, the cascade study and the "fifty grand" result;
-  - sections 8 and 9;
-  - the Laya accuracy limit in C-LAYA.
+- untuned Laya results and pilot links;
+- Cloudflare's Clef-versus-Jev scores;
+- the full argument about agents submitting plans, saved for a later essay;
+- Tambo.
 
 GridCue is an independent project. It is not made, sponsored or endorsed by TypeSafe AI or Cloudflare.
