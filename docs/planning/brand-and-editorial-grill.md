@@ -237,3 +237,16 @@ Also: "As needed create icons and images using vector craft cli."
 - **Written, waiting for the owner:** the P2 spec, `docs/superpowers/specs/2026-12-10-site-publications-design.md`, with its design pass in section 7. Also the revised Ideas 001, `marketing/content/drafts/ideas-001-intelligence-without-generation.mdx`, whose change list is the spec's section 11.
 - **Next:** once the spec is approved, write the plan at `docs/superpowers/plans/2026-12-10-site-publications.md`. Its first step is a throwaway HTML prototype of the essay page and its three figures.
 - **Inputs, verbatim:** the mandate is `docs/planning/brand-and-editorial-mandate.md`. The Concepts 001 draft and its notes are `marketing/content/drafts/intelligence-without-generation.md`.
+
+## Ideas 001 editorial review (2026-12-30)
+
+The [revised outline](../../marketing/content/drafts/ideas-001-outline.md) incorporates the owner’s reviews of [#79](https://github.com/JH3lou/GridCue/pull/79) and [#81](https://github.com/JH3lou/GridCue/pull/81). It leaves the original notes, MDX draft and publication URL intact.
+
+| Editorial decision | Revision |
+| --- | --- |
+| What does the title promise? | “The Cost of a One-Word Answer” opens with the measured cost of classifying news. The proposed title is still under review. |
+| What can a reader judge from the outline? | Each section gives the argument in prose. Evidence, reproduction details and the proposed interactive example appear separately. |
+| When does generation help? | A classifier can handle standard phrasing. A short rewrite can clarify wording before classification. Missing business rules require a person. Open questions can lead to an AI conversation. |
+| How does the intent bar use GridCue? | One user adapted the library for a larger application. The [claims register](../../marketing/CLAIMS.md) defines the limits on the example, including what stays private. |
+
+**Facts gathered.** The sales preview now names the quarter boundary explicitly. The [source registry](../../marketing/operations/source-registry.md) documents the news study and model capabilities. The outline omits the earlier GridCue benchmarks pending updated measurements.

@@ -6,7 +6,7 @@ Working titles, not commitments. Order shows intent, and there are no dates unti
 
 | Working title | Argument in one sentence | State |
 | --- | --- | --- |
-| **001 Intelligence Without Generation** | We treat intelligence and generation as the same thing, and so overlook useful software that generates nothing. | Owner's draft in `../drafts/`. Revise in phase 2. |
+| **001 The Cost of a One-Word Answer** | A classifier can handle familiar requests. Generation can help rephrase an unusual request or explain evidence. | [Editorial outline](../drafts/ideas-001-outline.md) for review. |
 | The Interface Is the Answer | A useful change on screen often beats a paragraph about it. | Idea |
 | The Intelligent Switch Statement | A bounded semantic decision is a programming primitive. | Idea. Overlaps with 001, so split the material first. |
 | The Model Proposes. The Code Decides. | Interpretation and execution belong in different layers. | Idea |
