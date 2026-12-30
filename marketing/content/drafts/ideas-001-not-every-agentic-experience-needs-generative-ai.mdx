@@ -1,0 +1,164 @@
+---
+title: Not Every Agentic Experience Needs Generative AI
+subtitle: Optimizing the intelligence between user intent and action
+description: One input field can ask for a view, an investigation, a calculation or a colleague. Only part of that needs a generative model.
+publication: ideas
+number: 1
+date: 2026-12-30
+author: GridCue
+tags: [agentic-ux, application-architecture, semantic-decisions]
+claims: [C-VIEW, C-PREVIEW, C-ATOMIC, C-UNDO, C-CLOSED, C-ASK, C-PROVIDERS, C-ROWS, C-LAYA, C-CLEF, C-CONFIDENCE, C-ROUTE, C-SETUP, C-BAR]
+status: draft
+owner_approved: no
+---
+
+{/*
+Draft 1 of the prose, written from the outline in marketing/content/drafts/ideas-001-outline.md (PR #82).
+PLACEHOLDERS: every GridCue result quoted below is marked "PLACEHOLDER (Jev run)". Each one uses the output
+available on 2026-12-30 and must be replaced by the owner's live Jev run, with the provider and version stated,
+before review. "[latency]" marks the owner's measured figure. The date is a placeholder too.
+*/}
+
+A sales leader used to send a message like this to an analyst or the data team: "Can you pull the deals over $50,000 that slipped into next quarter, and tell me why?" Someone wrote a query, exported a spreadsheet, chased each account owner for an explanation and sent back a summary. That took hours when the report already existed, and weeks when it had to be built first. If you have worked as a developer anywhere near a sales or finance team, you have probably been on one side of that exchange, either building the report or waiting for it.
+
+Today the same leader can type the first half of that request into the pipeline grid itself.
+
+<Request>Show me deals over $50,000 that slipped into next quarter.</Request>
+
+{/* PLACEHOLDER (Jev run): preview lines below are the output available on 2026-12-30. Replace with the live Jev run. */}
+
+<PreviewLines
+  lines={["Filter Forecast change to Slipped into next quarter", "Filter Amount above $50,000"]}
+  note="No records will be changed."
+/>
+
+The application says exactly what it is about to change before it changes anything. The leader applies it, and the grid shows the deals in a view they can sort, open and adjust by hand, and undo while the change is still current. The answer arrives [latency] after the request, rather than after someone else's working day.
+
+## Four requests from one input field
+
+The second half of the leader's message, "tell me why", is a different kind of request, and so are the two that usually come after it in a forecast review.
+
+| What I ask | What I expect |
+| --- | --- |
+| Show me deals over $50,000 that slipped into next quarter. | A filtered, interactive view |
+| Why did these deals slip? | An investigation grounded in the available evidence |
+| What would happen to our forecast if half of them closed? | A calculation using explicit assumptions |
+| Let me talk to Maya about the largest one. | A conversation with a person |
+
+Today each row usually lives in a different product: a reporting tool, an AI assistant, a spreadsheet and a messaging app. The person has to pick the tool before saying what they want, then carry the context from one to the next by hand.
+
+The person shouldn't have to choose the tool first. Software can recognize which of these experiences a request is asking for, and remember which deals "these" and "the largest one" refer to as the person moves on. That is what this essay means by an agentic experience: software that works out what kind of help a request needs and carries it out with the person's confirmation. Only one of the four rows needs a generative model.
+
+<Figure
+  id="four-requests"
+  caption="Four requests enter one input field. A decision with a known set of answers sends each to the part of the application built for it."
+/>
+
+## Developers used to build every path by hand
+
+For decades, developers have had to anticipate the ways people might ask software for something and implement each one explicitly. A request like the leader's became a decision tree that someone had to code and keep up to date as the business changed. Vendors offered ways to reduce that work, each with its own cost. Fixed reports limited what people could ask. Business process management tools let teams draw the logic instead of coding it, but large diagrams of rules become as hard to follow as the code they replaced. Professional services teams maintained the rules for each customer, for as long as someone kept paying them.
+
+Generative AI offered a way around that constraint, because a model can accept a request nobody anticipated. It also brought a model call on every request, answers that can differ between runs, and code to parse and check whatever the model writes. Classification and extraction models solve parts of the same problem differently. When the application already knows the possible answers, a model can choose among them and report how confident it is, without writing any text. The application declares what it can do, and models help decide which of those things the person meant.
+
+## Classification, extraction and code can often finish the job
+
+The first row often needs no generative model. A classifier can recognize that the request asks for a filter, and an extractor can find "$50,000" in the sentence. Code then turns the amount into a number and treats "over" as a strict comparison, so a deal worth exactly $50,000 stays out. "Slipped into next quarter" is one of the values the application declared for its Forecast change column, and the developer also declared "slipped" as another name for that value, so the request matches without anyone having to guess.
+
+GridCue is one way to build this. It is an open-source toolkit for data grids, and its coding agent skill helps a developer connect the grid, map the words people use to the right columns, and declare the values each column allows. When a request arrives, the provider picks among those declared options, and GridCue builds a plan, checks it against the application's columns and permissions, shows the preview, checks it again when the person applies it, and applies every change together or none of them. The deals themselves never go to the model. GridCue sends the request, the columns and values the developer chose to expose, and a summary of the current view.
+
+The definitions still belong to the business. In this example the sales team defines "slipped" as a deal whose close date moved out of the current quarter, and the application records that in the Forecast change column. If the application had defined it only as "close date moved later", a deal that moved by a week inside the same quarter would also appear in the view, and no model would be able to tell the difference. GridCue can only choose among the distinctions the application has declared.
+
+<Figure
+  id="defining-slipped"
+  caption="Two deals move their close dates. The application's definition of Forecast change decides which one slipped, and the preview follows from that definition."
+/>
+
+## Unusual wording and missing information need different responses
+
+Suppose the leader dictates the request instead of typing it, and says "The ones we moved out of this quarter, can I get those rep by rep?"
+
+{/* PLACEHOLDER (Jev run): the behaviour below is the output available on 2026-12-30. Confirm with the live Jev run. */}
+
+GridCue couldn't place "rep by rep", and asked the leader to rephrase that part. This is where a small, bounded generative step can help. The application can ask a generative model to restate the request once, keeping every condition the person gave, as "Group deals that moved out of this quarter by rep." The leader sees the restated wording before it goes to classification, and the same checks and preview still apply afterwards.
+
+"Show me the big deals" is a different problem.
+
+{/* PLACEHOLDER (Jev run): the question below is the output available on 2026-12-30. Confirm with the live Jev run. */}
+
+GridCue answered with a question: "What should 'show me the big deals' filter on? Include a value, such as an amount or a category." If the team has never defined "big", a rewrite that quietly inserts $50,000 invents a business rule that nobody agreed to, and a more capable model can't fix that. The person has to supply the amount.
+
+Confidence thresholds decide which of these cases an answer falls into. By default, GridCue uses a provider's answer when its confidence is 0.85 or above, asks the person when it falls between 0.65 and 0.85, and discards anything lower. Developers can make those thresholds stricter after testing them against the phrases their own users actually type. A high score never authorizes a change by itself, because the plan is still checked and previewed before anything is applied. The lesson carries through the rest of the table: a rewrite can fix how something was said, but only a person can supply what was never decided.
+
+## An investigation needs generative reasoning grounded in evidence
+
+"Why did these deals slip?" has no answer the application can list in advance, and this is where a generative model earns its place. Given permission to read the notes on each deal, a model can set out the explanations the evidence supports, cite each note it relied on, and say plainly what the notes don't establish. In our fictional example, Maya's notes show a request for a revised quote on Friday and, on Monday, a note that the buyer's approver is away until July 1. A good answer reports both and says that neither one confirms why the close date changed.
+
+The other kinds of intelligence still help here. An extraction model can pull dates and names out of the notes before the generative step begins, and a reranking model can put the most relevant notes first so the generative model reads less. If the CRM already records a reason code for each change, showing it may answer the question without any generation at all. The generative model is reserved for the part of the work that needs new sentences.
+
+## A calculation needs explicit assumptions
+
+"What would happen to our forecast if half of them closed?" looks like arithmetic, but "half" can mean half the deals by count or half the total value, it can mean the largest half or any half, and it says nothing about whether the deals close at full value or which quarter they land in. Like "big", that is a judgment the person has to make, and a more capable model can't make it for them.
+
+The useful answer states its assumptions and lets the person change them. A generative model can propose the likely readings, the person picks one, and deterministic code does the arithmetic on the deals in the current view, showing each assumption beside the number it produced. The same assumptions then give the same number every time, and anyone reading the forecast can check how it was reached. GridCue doesn't do this calculation, because it only changes what a grid shows, so the arithmetic belongs to the surrounding application. The pattern is what matters: a model proposes, the person decides, and code computes.
+
+<Figure
+  id="explicit-assumptions"
+  caption="The forecast question, with each assumption the person chose shown beside the number it produced."
+/>
+
+## A conversation needs a person
+
+"Let me talk to Maya about the largest one" needs a colleague, not a model. The application can work out which deal is the largest from the current view, offer to open a conversation with Maya, and let the leader confirm the recipient and choose what to send. Permission to read a deal's notes isn't permission to share them, so the application checks the two separately, and nothing is sent until the leader sends it.
+
+## Recognizing which experience the person wants is a decision
+
+Choosing among the four rows is itself a decision with a known set of answers: a view, an investigation, a calculation, a conversation, or "not sure". That makes it a good job for a decision model, gated by the same kind of confidence thresholds as everything else. When the model isn't sure which row a request belongs to, the application asks the person to choose, which costs them one click.
+
+GridCue doesn't make that decision, and it isn't meant to.
+
+{/* PLACEHOLDER (Jev run): the behaviour below is the output available on 2026-12-30. Jev's answer to the three non-view requests may differ. Confirm with the live Jev run. */}
+
+Given all four requests, GridCue previewed the first and answered each of the other three with "I'm not sure what to change", followed by a suggestion to filter, sort, group, or show or hide columns. That is the right behavior for a tool that only changes views, and it shows where the boundary sits. The application recognizes the kind of request first and sends view requests to GridCue. For some requests, such as navigation or a workflow action, GridCue also reports the part it won't handle by category, so the application can offer the person something else.
+
+One user adapted GridCue for an input field that works much like this, with grid views, an AI assistant and conversations with colleagues behind a single box. The example below is a simplified, scripted version with fictional deals. No model runs, no message leaves the page and no real records appear.
+
+<IntentBarDemo />
+
+The same idea appears well outside data grids. Home Assistant's Assist can be set to handle familiar voice requests locally, such as turning on a light, before turning to a configured language model for anything else.
+
+## Why this is practical now
+
+A router like this runs on every request, so its cost and speed matter more than those of any single answer. Three published results show the scale of the difference, each in its own setting.
+
+In a 2026 preprint on classifying AG News stories, GPT-4o returned a single token per story, yet the researcher estimated $276 per million stories against $5.73 for a fine-tuned DistilBERT, with median responses of 411 and 108 milliseconds. The estimate assumes steady use of the classifier's server and leaves out training, so a low-volume team might not come out ahead. On Artificial Analysis's Decision Index of November 2026, the top decision model cost about $102 per million tasks against $1,530 and $6,240 for two leading LLMs, and decision models answered in 92 to 275 milliseconds against 11 seconds for one of the LLMs, though the best LLMs still scored a few points higher on accuracy. And when Thinking Machines sent one prompt to a large model 1,000 times at temperature 0, it received 80 different completions.
+
+None of these studies measures grid requests, so they describe this kind of task, not GridCue. [GridCue's own measurements go here, with the run, provider, version and dataset stated.]
+
+Several models now answer typed questions directly. TypeSafe's Jev, which TypeSafe calls the first System One model, takes unstructured input and returns typed decisions with probabilities, and GridCue ships with a Jev integration. Laya, an open-weights model from Convai Innovations, answers the same kind of question. GridCue can be run on Laya locally or on your own servers, and because the weights are open, we are working on a version of Laya edited for grid requests. Cloudflare's Clef answers the same kind of question too. GridCue hasn't been tested with Clef yet, and support is planned.
+
+## Generative models keep getting better
+
+An experienced AI engineer will object that generative models get cheaper, more capable and easier to integrate every quarter, and that one model is simpler to operate than several. Part of that is true. For a lightly used feature whose requirements keep changing, one generative model with a fixed output format may be easier to maintain. If a classifier passes most requests on anyway, people wait for two models and the application pays for both. And on general benchmarks, the best LLMs are still somewhat more accurate.
+
+The practical response is to measure. Replay representative requests through both designs, count wrong results, questions and retries, measure median and 95th-percentile times, and divide each design's total cost by the tasks it completed correctly. Keeping each decision behind a typed question with declared answers also lets the model behind it change as volume grows, without touching the rest of the application. The two can work together too: one study combined a fine-tuned classifier with GPT-3.5 and got a better F1 score than either alone, at 4.4% of GPT-3.5's cost.
+
+## Software that meets people at the level of what they are trying to do
+
+The more interesting change isn't that one kind of model is cheaper than another. It is that software can now meet a person at the level of what they are trying to do. The leader asks once, in their own words, and human judgment, deterministic code, classification, extraction and generative reasoning each do the part they fit, while the software remembers which deals the leader meant and the leader stays in control of what changes and what gets shared.
+
+The useful question for a developer is where an application needs judgment, and the smallest kind of intelligence that can supply it. The economics explain why the answer is practical. The experience is the reason to build it.
+
+## Sources
+
+- Alberto Andres Valdes Gonzalez, "Cost-Aware Model Selection for Text Classification", arXiv:2602.06370, 2026.
+- Artificial Analysis, "Decision Index v2", 8 November 2026.
+- Horace He, "Defeating Nondeterminism in LLM Inference", Thinking Machines, 10 September 2025.
+- Mathur et al., arXiv:2610.24260, 2026.
+- Diogo Almeida, "Introducing System One Models & Jev", TypeSafe AI, 15 September 2026.
+- Convai Innovations, Laya model card, Hugging Face.
+- Cloudflare, Clef model card, Hugging Face.
+- Home Assistant, "Voice chapter 9", 13 February 2025.
+
+{/* PLACEHOLDER: state here how the quoted GridCue runs were made: version, provider (Jev), dataset (synthetic sales schema in fixtures/sales/), date. */}
+
+GridCue is an independent open-source project. It is not made, sponsored or endorsed by TypeSafe AI, Convai Innovations or Cloudflare.

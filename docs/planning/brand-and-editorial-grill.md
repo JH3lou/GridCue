@@ -238,3 +238,27 @@ Also: "As needed create icons and images using vector craft cli."
 - **Written, waiting for the owner:** the plan, `docs/superpowers/plans/2026-12-10-site-publications.md`. It holds one deviation to confirm: the Ideas navigation link is hidden until the first essay, as the Blog's is.
 - **Next:** once the plan is approved, PR 0, the throwaway prototype of the essay page, its figures and the interactive example.
 - **Inputs, verbatim:** the mandate is `docs/planning/brand-and-editorial-mandate.md`. The Concepts 001 draft and its notes are `marketing/content/drafts/intelligence-without-generation.md`.
+
+## Ideas 001 editorial review (2026-12-30)
+
+The [revised outline](../../marketing/content/drafts/ideas-001-outline.md) incorporates the owner’s reviews of [#79](https://github.com/JH3lou/GridCue/pull/79) and [#81](https://github.com/JH3lou/GridCue/pull/81). It leaves the original notes, MDX draft and publication URL intact.
+
+| Editorial decision | Revision |
+| --- | --- |
+| What does the title promise? | “The Cost of a One-Word Answer” opens with the measured cost of classifying news. The proposed title is still under review. |
+| What can a reader judge from the outline? | Each section gives the argument in prose. Evidence, reproduction details and the proposed interactive example appear separately. |
+| When does generation help? | A classifier can handle standard phrasing. A short rewrite can clarify wording before classification. Missing business rules require a person. Open questions can lead to an AI conversation. |
+| How does the intent bar use GridCue? | One user adapted the library for a larger application. The [claims register](../../marketing/CLAIMS.md) defines the limits on the example, including what stays private. |
+
+**Facts gathered.** The sales preview now names the quarter boundary explicitly. The [source registry](../../marketing/operations/source-registry.md) documents the news study and model capabilities. The outline omits the earlier GridCue benchmarks pending updated measurements.
+
+**Combined outline (2026-12-30).** After the owner confirmed both drafts were done, the outline was combined on one branch. Its base is #79's final revision. From #81 it adds:
+
+- the wider set of models;
+- the independent Decision Index;
+- the costs of generation beyond price;
+- the data boundary;
+- other projects;
+- the owner's fuller closing.
+
+The sales examples were rerun independently and match. The outline was then rebuilt around four requests from one input field. The owner locked the title: "Not Every Agentic Experience Needs Generative AI", subtitled "Optimizing the intelligence between user intent and action".

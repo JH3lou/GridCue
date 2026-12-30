@@ -6,7 +6,7 @@ For anyone, human or agent, making something public for GridCue. The root `AGENT
 
 1. **Never post, publish, schedule, send, or create an account.** Prepare the work and hand it to the owner.
 2. **Every product claim comes from `CLAIMS.md`, with its limits.**
-3. **Never name, describe or show the private codebase used for Host testing.**
+3. **Keep the private Host-testing codebase confidential.** The only exception is the generic intent bar example in [C-BAR](CLAIMS.md).
 4. **Never invent** adopters, numbers, quotes, team members or endorsements.
 5. This repo is public. Anything committed here, drafts included, can be read by anyone.
 
