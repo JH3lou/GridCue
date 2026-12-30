@@ -250,3 +250,14 @@ The [revised outline](../../marketing/content/drafts/ideas-001-outline.md) incor
 | How does the intent bar use GridCue? | One user adapted the library for a larger application. The [claims register](../../marketing/CLAIMS.md) defines the limits on the example, including what stays private. |
 
 **Facts gathered.** The sales preview now names the quarter boundary explicitly. The [source registry](../../marketing/operations/source-registry.md) documents the news study and model capabilities. The outline omits the earlier GridCue benchmarks pending updated measurements.
+
+**Combined outline (2026-12-30).** After the owner confirmed both drafts were done, the outline was combined on one branch. Its base is #79's final revision. From #81 it adds:
+
+- the wider set of models;
+- the independent Decision Index;
+- the costs of generation beyond price;
+- the data boundary;
+- other projects;
+- the owner's fuller closing.
+
+The sales examples were rerun independently and match. The title is still open: "The Cost of a One-Word Answer" or "Overqualified".
