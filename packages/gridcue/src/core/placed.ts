@@ -586,6 +586,37 @@ export const unplacedQuestion = (clause: Pick<Clause, "index" | "text">, words: 
 const CLEARS: ReadonlySet<string> = new Set(["filter.clear", "sort.clear", "group.clear", "view.reset"]);
 
 /**
+ * Whether the words say a change: "hide" or "hidden" a hide, "sort", "order" or a direction a sort, "group" a grouping,
+ * a column word (or "add" before a column) a show, and a column word with "only", "just" or "keep" a show-only. Any other
+ * change but a clear passes. `says` tells whether the part's words, with its names and quoted text gone, hold one of
+ * the words it is given.
+ */
+const asksFor = (family: string, says: (words: readonly string[]) => boolean, clause: Clause, adds: boolean): boolean => {
+  if (family === "sort") return says(SORT_VERBS) || clause.direction !== undefined;
+  if (family === "group") return says(GROUP_VERBS);
+  if (family === "columns.hide") return says(HIDE_VERBS);
+  if (family === "columns.show") return says(COLUMN_WORDS) || adds;
+  if (family === "columns.only") return says(COLUMN_WORDS) && says([...ONLY_WORDS, "keep"]);
+  return !CLEARS.has(family);
+};
+
+/** The changes whose own words `saysChange` reads. */
+export const SAID_CHANGES: ReadonlySet<string> = new Set(["sort", "group", "columns.show", "columns.only", "columns.hide"]);
+
+/**
+ * Whether the part's own words say `family`, one of `SAID_CHANGES`, by the check `limitPicks` applies to a provider's
+ * picks: a word inside a name, quoted text or a code-read filter says nothing (ADR 0041).
+ */
+export const saysChange = (part: PlacedPart, family: string): boolean => {
+  if (!SAID_CHANGES.has(family)) return false;
+  const { scan, objectOf } = read(part);
+  const said = tokens(scan);
+  const says = (words: readonly string[]) => said.some((t) => words.includes(t.text));
+  const adds = said.some((t) => t.text === "add" && objectOf(t.end) !== undefined);
+  return asksFor(family, says, part.clause, adds);
+};
+
+/**
  * The limit on a provider's picks (spec 4.2), for a part that holds a code-read filter and passed `unplacedWords`. This
  * extends ADR 0022: the provider proposes, and the part's words decide what stays.
  * - A column or value the provider proposes that no Mention names is dropped. A name inside the code-read filter is the
@@ -633,14 +664,7 @@ export const limitPicks = (res: ClauseResolution, part: PlacedPart, record: (e: 
     names.some((m) => m.columnId === v.columnId && m.valueId === v.valueId) ||
     (namedColumns.has(v.columnId) && column(v.columnId)?.kind === "boolean" && saysYesNo(v));
   const adds = said.some((t) => t.text === "add" && objectOf(t.end) !== undefined);
-  const asked = (family: string): boolean => {
-    if (family === "sort") return says(SORT_VERBS) || clause.direction !== undefined;
-    if (family === "group") return says(GROUP_VERBS);
-    if (family === "columns.hide") return says(HIDE_VERBS);
-    if (family === "columns.show") return says(COLUMN_WORDS) || adds;
-    if (family === "columns.only") return says(COLUMN_WORDS) && says([...ONLY_WORDS, "keep"]);
-    return !CLEARS.has(family);
-  };
+  const asked = (family: string) => asksFor(family, says, clause, adds);
   const columns = res.columns.filter((p) => keepsColumn(p.id));
   const values = res.values.filter(keepsValue);
   const families = res.families.filter((f) => asked(f.id));

@@ -53,7 +53,9 @@ import {
   PREPOSITIONS,
   QUANTIFIERS,
   rowNouns,
+  SAID_CHANGES,
   SORT_VERBS,
+  saysChange,
   strayBesideColumnsOnly,
   unplacedQuestion,
   unplacedWords,
@@ -294,6 +296,35 @@ export const FAN_OUT = {
 // No two neighbouring parts can match the same spaces, so a long run of spaces is read once.
 export const ADJACENT_COMPARISON =
   /^\s*(?:(?:is|are|of|was|were) )?(?:(?:(?:(?:no|not) )?(?:greater|more|larger|bigger|higher|less|fewer|smaller|lower) than(?: or equal to)?|(?:over|under|above|below) or equal to|at or (?:above|below)|on or (?:before|after)|over|under|above|below|from|at least|at most|up to|between|exceed(?:s|ing)?|equal to|equals|exactly|since|before|after|[<>=≤≥]{1,2})\s*)?$/;
+/**
+ * A change-type answer at or above this takes a change the part's own words say, whatever its family score (ADR 0041,
+ * rule 1). It is well above `FAN_OUT.kind`, which only chooses between changes already in the middle band.
+ */
+const SAID_AND_SURE = 0.9;
+
+/**
+ * The column a part's amount belongs to by its words alone (ADR 0041, rule 2): the part names one column, and no value,
+ * and holds one amount, read with a comparison, outside any code-read filter, with only `ADJACENT_COMPARISON`'s words
+ * from the column's name to the amount. The column must take a filter and hold an amount of that kind.
+ */
+const amountByItsColumn = (
+  clause: Clause,
+  own: readonly Mention[],
+  codeRead: readonly CodeReadSpan[],
+  column: (id: string) => ColumnDescriptor | undefined,
+): string | undefined => {
+  const [lit, ...more] = clause.literals;
+  if (!lit || more.length > 0 || lit.comparator === undefined) return undefined;
+  if (lit.kind !== "number" && lit.kind !== "currency" && lit.kind !== "percent") return undefined;
+  if (codeRead.some((r) => lit.at >= r.start && lit.at < r.end)) return undefined;
+  const [named, ...others] = own.filter((m) => m.valueId === undefined && !m.ambiguous);
+  if (!named || others.length > 0 || named.end > lit.at || !ADJACENT_COMPARISON.test(clause.text.slice(named.end, lit.at)))
+    return undefined;
+  const col = column(named.columnId);
+  if (!col?.capabilities.includes("filter") || !LITERAL_COLUMN_KINDS[lit.kind].includes(col.kind)) return undefined;
+  return col.id;
+};
+
 /**
  * With no comparison word, an amount is "equal to" only when it sits right by the column it belongs to and nothing
  * GridCue didn't read qualifies it: "market value $750k", "value is $750k", "market value at $1m", "opened on
@@ -1884,6 +1915,47 @@ export const compile = (c: CompileInput): ViewPlan => {
           middling.push(f);
         }
       }
+      // A change the part's own words say and the provider's change-type answer is sure of is taken, whatever its family
+      // score: "hide concentration", hide 0.97 as the change type, 0.58 as a family (ADR 0041, rule 1). Never a filter or
+      // a clear: no word check says a filter, and clears have their own rule.
+      const placed = { clause, mentions: partMentions, codeRead, schema: c.schema };
+      const sure = res.kind && res.kind.confidence >= SAID_AND_SURE ? res.kind : undefined;
+      if (
+        sure &&
+        SAID_CHANGES.has(sure.id) &&
+        answers[`${key}.family.${sure.id}`] === undefined &&
+        !accepted.some((f) => f.id === sure.id) &&
+        saysChange(placed, sure.id)
+      ) {
+        const at = middling.findIndex((f) => f.id === sure.id);
+        if (at >= 0) middling.splice(at, 1);
+        accepted.push({ id: sure.id, confidence: sure.confidence });
+        evidence.push({ key: `${key}.said`, selectedId: sure.id, confidence: sure.confidence, source: "provider" });
+      }
+      // A part that names a column and an amount, with only comparison words between them, filters on that column when
+      // nothing else in it asks for another change: "market value is over $1m" (ADR 0041, rule 2; ADR 0014's only-reading
+      // for amounts).
+      const amountColumn = amountByItsColumn(clause, own, codeRead, column);
+      let amountPick: Pick | undefined;
+      if (
+        amountColumn &&
+        mentionedValues.length === 0 &&
+        clause.limit === undefined &&
+        accepted.length === 0 &&
+        middling.length === 0 &&
+        ![...SAID_CHANGES].some((f) => saysChange(placed, f)) &&
+        viewRequest(
+          unquoted(clause.text),
+          new Set([...own.map((m) => m.start), ...clause.literals.map((l) => l.at)]),
+          c.schema.rowNoun,
+          new Set(own.filter((m) => m.valueId === undefined && !m.ambiguous).map((m) => m.start)),
+          readNames,
+        )
+      ) {
+        amountPick = { id: "filter", confidence: 1 };
+        accepted.push(amountPick);
+        evidence.push({ key: `${key}.amount`, selectedId: amountColumn, confidence: 1, source: "deterministic" });
+      }
       const namedFilter = mentionedValues.length > 0 || values.some((v) => v.confidence >= bands.ready);
       // A value named before another change's verb describes which rows: "Roth IRAs grouped by rep", "Northgate
       // accounts sorted by gain". Code reads that from word order, so it filters too. A value after the verb
@@ -1986,9 +2058,11 @@ export const compile = (c: CompileInput): ViewPlan => {
       const families = settled.kept;
       if (settled.byKind && res.kind)
         evidence.push({ key: `${key}.kind`, selectedId: res.kind.id, confidence: res.kind.confidence, source: "provider" });
-      // The family code added for a code-read filter is recorded above as code's, not again as the provider's.
+      // The family code added for a code-read filter or an amount by its column is recorded above as code's, not again as
+      // the provider's.
       for (const f of families)
-        if (f !== codeReadPick && answers[`${key}.family.${f.id}`] === undefined) note(`${key}.family`, f.id, f.confidence, "provider");
+        if (f !== codeReadPick && f !== amountPick && answers[`${key}.family.${f.id}`] === undefined)
+          note(`${key}.family`, f.id, f.confidence, "provider");
       for (const f of settled.dropped)
         evidence.push({ key: `dropped:${key}.family`, selectedId: f.id, confidence: f.confidence, source: "deterministic" });
       for (const f of settled.ask) {

@@ -85,6 +85,15 @@ With the `"fan-out"` strategy, Jev also answers, for every part:
 
 Order and structure come from code; Jev answers bounded questions about them.
 
+### When the words and the provider agree (ADR 0041)
+
+Two rules use a change whose family score is below `clarify`:
+
+- **Said and sure.** A sort, grouping, show, show-only or hide is used when the part's own words say it ("hide", "sort", "group", a column word) and the change-type answer names it at 0.9 or more. "Hide custodian" hides Custodian when the provider scores hide 0.97 as the change type and 0.58 as a family. It never applies to a filter or a clear. A word inside a name or in quotes says nothing, so "Group Annuity plans" still filters.
+- **An amount by its column.** A part that names a column and an amount, with only comparison words between them, filters on that column when nothing else in it asks for another change: "market value is over $1m". "Market value $1m", "market value growth over 10%" and "household over 500k" still ask.
+
+Each rule records its evidence (`c<n>.said`, `c<n>.amount`), and the plan still needs a Preview and the User's approval.
+
 ### Your domain's words (ADR 0015)
 
 - A Value Group ("retirement") names several values at once.
