@@ -437,6 +437,16 @@ const BY_NEXT = /^\s+by\b/;
 /** Before the word when it is the text to match: "household contains group", "accounts named group". */
 const TEXT_MATCH_BEFORE =
   /\b(?:contains?|containing|named|called|matching|matches|like|(?:starts?|starting|begins?|beginning|ends?|ending)\s+with)\s+$/;
+/**
+ * Unquoted words after a word GridCue reads as "containing", to the end of the part: "account name contains trust".
+ * Only the containing words count: quoted text after "starts with" or "named" is not read either.
+ */
+const UNQUOTED_TEXT_AFTER = new RegExp(String.raw`\b(${CONTAINING_WORDS.join("|")})\s+([^\s"][^"]*?)[\s.!?]*$`);
+/** The part written with its unquoted text to match in quotes, as a question shows it: `account name contains "trust"`. */
+const quotedForm = (text: string) => {
+  const m = UNQUOTED_TEXT_AFTER.exec(text);
+  return m ? `${text.slice(0, m.index)}${m[1]} "${m[2]}"` : undefined;
+};
 /** Marks where a name or quoted text was, so the words on either side of it don't touch. */
 const NAME_MARK = "\u{fffc}";
 /**
@@ -1964,6 +1974,14 @@ export const compile = (c: CompileInput): ViewPlan => {
         accepted.push(codeReadPick);
         evidence.push({ key: `${key}.codeRead`, selectedId: "filter", confidence: 1, source: "deterministic" });
       }
+      // A count ("top 10", "largest 5") ranks the rows, so a part with one is a sort when the provider accepted no other
+      // change for it: "show the top 10 accounts", "top 3 by aum" (ADR 0018). Jev can leave such a part with no family
+      // it is sure of, where it would otherwise ask "I'm not sure what to change" or "Did you want to sort the rows?".
+      if (clause.limit !== undefined && !accepted.some((f) => isView(f.id))) {
+        for (const f of [...middling]) if (isView(f.id)) middling.splice(middling.indexOf(f), 1);
+        accepted.push({ id: "sort", confidence: 1 });
+        evidence.push({ key: `${key}.count`, selectedId: "sort", confidence: 1, source: "deterministic" });
+      }
       const settled = settleFamilies(accepted, middling, viable, { separable, kind: res.kind });
       const families = settled.kept;
       if (settled.byKind && res.kind)
@@ -2038,9 +2056,12 @@ export const compile = (c: CompileInput): ViewPlan => {
       if (viewFamilies.length === 0) {
         if (!familyPending) {
           const changes = hintChanges(lists, "ask");
+          const quoted = lists("filter.add") ? quotedForm(clause.text) : undefined;
           clarifications.push({
             id: `${key}.family`,
-            prompt: `I'm not sure what to change for “${clause.text}”.${changes ? ` Try asking to ${changes}.` : ""}`,
+            prompt: quoted
+              ? `I'm not sure what to change for “${clause.text}”. To match text, put it in quotes: ${quoted}.`
+              : `I'm not sure what to change for “${clause.text}”.${changes ? ` Try asking to ${changes}.` : ""}`,
             required: true,
           });
         }
@@ -2108,11 +2129,31 @@ export const compile = (c: CompileInput): ViewPlan => {
         picked.push(col);
         note(`${key}.column`, id, 1, "deterministic");
       }
+      // Words a Host-declared name placed belong to that column. Where "Owner or subject" is one column's name, "hide owner
+      // or subject" names that column, not Owner or Subject as well, so a provider's pick of those stays out. A name the
+      // part also says outside the other column's words is the User's (live real-Host fix).
+      const placedByAnother = (col: ColumnDescriptor) => {
+        const spans = own.filter((m) => m.columnId !== col.id && m.valueId === undefined && !m.ambiguous);
+        if (spans.length === 0) return false;
+        const at = [col.label, ...(col.aliases ?? [])].flatMap((name) =>
+          [...clause.text.matchAll(new RegExp(String.raw`(?<![\p{L}\p{N}])${escapeRegExp(name.toLowerCase())}(?![\p{L}\p{N}])`, "gu"))].map(
+            (m) => ({
+              start: m.index,
+              end: m.index + m[0].length,
+            }),
+          ),
+        );
+        return at.length > 0 && at.every((w) => spans.some((m) => m.start <= w.start && w.end <= m.end));
+      };
       for (const p of res.columns) {
         const answerKey = `${key}.column.${p.id}`;
         const col = column(p.id);
         // A column the provider read as the rows stays out, whatever its column score (review fix).
         if (!col || mentionedColumns.includes(p.id) || readAsRows.has(p.id)) continue;
+        if (answers[answerKey] === undefined && placedByAnother(col)) {
+          evidence.push({ key: `dropped:${key}.column`, selectedId: p.id, confidence: p.confidence, source: "deterministic" });
+          continue;
+        }
         if (answers[answerKey] !== undefined) {
           if (answers[answerKey] === p.id) {
             picked.push(col);
@@ -2582,9 +2623,13 @@ export const compile = (c: CompileInput): ViewPlan => {
             predicates.length = 0;
           }
           if (predicates.length === 0 && !clarifications.some((q) => q.id.startsWith(key))) {
+            // Text to match is read only in quotes, so unquoted words after a containing word say how to write them.
+            const quoted = quotedForm(clause.text);
             clarifications.push({
               id: `${key}.value`,
-              prompt: `What should “${clause.text}” filter on? Include a value, such as an amount or a category.`,
+              prompt: quoted
+                ? `What should “${clause.text}” filter on? To match text, put it in quotes: ${quoted}.`
+                : `What should “${clause.text}” filter on? Include a value, such as an amount or a category.`,
               required: true,
             });
           }
@@ -2627,6 +2672,30 @@ export const compile = (c: CompileInput): ViewPlan => {
             for (const id of mentionedColumns)
               if (!COLUMN_FAMILIES[family]?.every((cap) => column(id)?.capabilities.includes(cap)))
                 evidence.push({ key: `dropped:${key}.mention`, selectedId: id, confidence: 1, source: "user" });
+          // A name several columns share ("available cash" for Available Cash $ and Available Cash %) is ambiguous
+          // however sure the provider is of one of them: the part asks which, as it does when the provider picks none.
+          // A column the User named in full ("available cash $") is theirs (live real-Host fix).
+          const said = ` ${nameKey(clause.text)} `;
+          const shared = answered
+            ? undefined
+            : cols
+                .filter((col) => !mentionedColumns.includes(col.id))
+                .flatMap((col) => [col.label, ...(col.aliases ?? [])].map((name) => nameKey(name)))
+                .filter((name) => name && said.includes(` ${name} `))
+                .map((name) => ({
+                  name,
+                  sharing: columnsNamed(name).filter((col) => COLUMN_FAMILIES[family]?.every((cap) => col.capabilities.includes(cap))),
+                }))
+                .find(({ sharing }) => sharing.length > 1 && !sharing.some((col) => mentionedColumns.includes(col.id)));
+          if (shared) {
+            clarifications.push({
+              id: answerKey,
+              prompt: `“${shared.name}” could mean ${shared.sharing.map((col) => col.label).join(" or ")}. Which column should be ${COLUMN_WORD[family]}?`,
+              options: shared.sharing.map((col) => ({ id: col.id, label: col.label })),
+              required: true,
+            });
+            continue;
+          }
           // A provider's own term wins. Core names one only when no "Did you mean …?" is pending here and the
           // Clause named nothing it recognised: it never calls a Host-declared name unknown.
           const pending = clarifications.some((q) => q.id.startsWith(`${key}.column.`));
