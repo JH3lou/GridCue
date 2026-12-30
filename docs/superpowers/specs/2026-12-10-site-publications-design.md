@@ -1,6 +1,6 @@
 # Ideas and the Blog on the Site: design spec
 
-Status: draft for the owner's review. Answers are in `docs/planning/brand-and-editorial-grill.md`, rounds 1 and 2.
+Status: approved by the owner on 2026-12-30, including the four choices in its PR (#73). Answers are in `docs/planning/brand-and-editorial-grill.md`, rounds 1 and 2, and in the reviews of #79, #81 and #82.
 
 **Date:** 2026-12-10
 **Scope:** phase 2 of the brand and editorial mandate (`docs/planning/brand-and-editorial-mandate.md`): the two publications, their figures and images, feeds and metadata, the content scripts, two Site copy fixes, a sales fixture, and Ideas 001 with its interactive example.

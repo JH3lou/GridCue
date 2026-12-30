@@ -231,9 +231,10 @@ Also: "As needed create icons and images using vector craft cli."
 
 **For P2 to fix on the Site:** "Anything ambiguous becomes a question, never a guess" on the home page is stronger than the evidence allows.
 
-## Where to pick up (2026-12-10)
+## Where to pick up (2026-12-30)
 
-- **Done:** rounds 1 and 2, and P1 (committed as `970e719`). On 2026-12-10 the owner confirmed that the mandate and the essay draft may stay public in the repo.
-- **Written, waiting for the owner:** the P2 spec, `docs/superpowers/specs/2026-12-10-site-publications-design.md`, with its design pass in section 7. Also the revised Ideas 001, `marketing/content/drafts/ideas-001-intelligence-without-generation.mdx`, whose change list is the spec's section 11.
-- **Next:** once the spec is approved, write the plan at `docs/superpowers/plans/2026-12-10-site-publications.md`. Its first step is a throwaway HTML prototype of the essay page and its three figures.
+- **Done:** rounds 1 and 2, P1 (draft PR #78), and the P2 spec. The owner approved the spec on 2026-12-30, including the four choices listed in #73. The mandate and the essay draft may stay public in the repo (owner, 2026-12-10).
+- **Ideas 001:** "Not Every Agentic Experience Needs Generative AI", subtitled "Optimizing the intelligence between user intent and action". Its outline and first prose draft are in draft PR #82. Every GridCue result it quotes is a placeholder until the owner's live Jev runs.
+- **Written, waiting for the owner:** the plan, `docs/superpowers/plans/2026-12-10-site-publications.md`. It holds one deviation to confirm: the Ideas navigation link is hidden until the first essay, as the Blog's is.
+- **Next:** once the plan is approved, PR 0, the throwaway prototype of the essay page, its figures and the interactive example.
 - **Inputs, verbatim:** the mandate is `docs/planning/brand-and-editorial-mandate.md`. The Concepts 001 draft and its notes are `marketing/content/drafts/intelligence-without-generation.md`.
