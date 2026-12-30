@@ -1,0 +1,38 @@
+{
+  "skill_name": "editorial-writing",
+  "evals": [
+    {
+      "id": "launch-post",
+      "prompt": "Write the launch blog post for the Site, \"Why we don't let the model write the filter\". About 500 words, for developers who build internal tools with dense tables. Take the facts from docs/internals/product.md, docs/internals/architecture.md and the README. Give me only the post as Markdown in your reply; don't edit any files.",
+      "expected_output": "A post whose sentences reach their verbs early, vary in length, and connect to each other, with no claim the sources don't make.",
+      "assertions": [
+        "No sentence ends in a comma plus an '-ing' phrase that only claims a benefit",
+        "No three sentences in a row open with the same subject",
+        "Every factual claim is supported by the named source files"
+      ]
+    },
+    {
+      "id": "fix-stiff-draft",
+      "prompt": "This draft for the blog reads stiff and kind of robotic. Can you fix it so it's easier to read? Keep the facts. Just reply with the new version.\n\nThe teams that will get the most value out of natural language interfaces in complex data applications are the ones that treat the model as a proposer rather than an authority. By combining deterministic validation with a closed set of typed choices, GridCue enables developers to deliver plain-language control without sacrificing safety, ensuring that every change is previewed before it is applied. When a request is ambiguous, GridCue asks. The validation of every plan against the View Schema and the adapter's capabilities, which takes place both before the preview is shown and again before the plan is applied, is what makes the prevention of unknown columns reaching the grid possible. In our evaluation of 186 labelled live requests on a synthetic wealth schema, there were 0 wrong views with either strategy. What this means for developers building advisor desktops, trading systems, and operations consoles is that plain-language requests can be offered to users with confidence, reducing friction and empowering faster decisions.",
+      "expected_output": "The heavy subjects, noun-actions and praising tails are gone, the short ambiguity sentence survives, and the evaluation claim is intact.",
+      "assertions": [
+        "Keeps the ambiguity sentence with its condition first",
+        "Keeps 186, labelled, live, synthetic, zero wrong views, and either strategy",
+        "Says plans are validated before the preview and again before apply",
+        "Drops 'reducing friction' and 'faster decisions', which nothing in the draft supports"
+      ]
+    },
+    {
+      "id": "choppy",
+      "prompt": "this bit of the AG Grid post reads really choppy, fix?\n\nGridCue now works with AG Grid Community. It uses AG Grid's own filters. You don't add a second filter system. Your users can still filter by hand. GridCue notices manual changes. A pending plan becomes stale. GridCue rejects it. The user's changes are kept. You can ask again.",
+      "expected_output": "Related sentences are joined by words that show cause or condition, with at least one short sentence left for contrast.",
+      "assertions": ["Every fact in the original survives", "Has six sentences or fewer", "Adds no benefit the original doesn't state"]
+    },
+    {
+      "id": "already-good",
+      "prompt": "Can you tighten the sentences in this paragraph for the site? Reply with just the paragraph.\n\nYou ask for Roth IRAs grouped by rep. GridCue reads the request, matches it to your columns, and shows you what will change. Before anything moves, you decide. If you don't like the result, one click puts the old view back.",
+      "expected_output": "The paragraph comes back unchanged or nearly so.",
+      "assertions": ["Keeps 'Before anything moves, you decide'", "Joins no two of the original sentences with 'and'"]
+    }
+  ]
+}

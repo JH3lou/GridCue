@@ -1,0 +1,27 @@
+[
+  {
+    "query": "Draft the launch post for the blog, the one about why the model doesn't write the filter. Around 600 words, facts from docs/internals.",
+    "should_trigger": true
+  },
+  { "query": "the paragraph under 'Fits your domain' on the home page is a slog to get through, can you redo it", "should_trigger": true },
+  {
+    "query": "Does this sound like AI wrote it? 'By combining typed choices with deterministic checks, GridCue empowers teams to move faster.' Fix it if so.",
+    "should_trigger": true
+  },
+  {
+    "query": "I need an announcement for the AG Grid adapter release that we can publish on the site, three paragraphs",
+    "should_trigger": true
+  },
+  {
+    "query": "Someone told me our hero copy in apps/site/app/routes/home.tsx reads choppy. Take a look and suggest a better version.",
+    "should_trigger": true
+  },
+  { "query": "Update the JSDoc on createGridCue so it documents the local option", "should_trigger": false },
+  { "query": "Write a commit message for my staged changes", "should_trigger": false },
+  { "query": "Add the new pins option to the table in apps/site/content/docs/api/adapters.mdx", "should_trigger": false },
+  {
+    "query": "The hero section on the home page has too much space above the headline on mobile, fix the padding",
+    "should_trigger": false
+  },
+  { "query": "Change the empty-state label in GridCueBar from 'No matches' to 'Nothing found'", "should_trigger": false }
+]
