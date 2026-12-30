@@ -1,0 +1,155 @@
+---
+title: Intelligence Without Generation
+subtitle: Building agentic user experiences beyond large language models.
+description: Much of intelligent software is choosing among options the application already knows. That takes a model that decides, and code that stays in charge.
+publication: ideas
+number: 1
+date: 2026-12-10
+author: GridCue
+tags: [agentic-ux, model-architecture, hci]
+claims: [C-PREVIEW, C-CLOSED, C-ROWS, C-UNDO, C-VIEW, C-PROVIDERS]
+status: draft
+owner_approved: no
+---
+
+{/* Revised from the owner's draft of 2026-12-01 (`intelligence-without-generation.md`). The change list is in the P2 spec, docs/superpowers/specs/2026-12-10-site-publications-design.md. */}
+
+Imagine a portfolio application with a search field above its main table. You type:
+
+<Request>Show taxable accounts with more than 10% in one position, group by advisor, and sort the largest concentration first.</Request>
+
+The application doesn't answer in prose. It shows what it is about to do:
+
+<PreviewLines
+  lines={["Filter Registration type to Taxable", "Filter Concentration above 10%", "Group by Advisor", "Sort by Concentration, descending"]}
+  note="No records will be changed."
+/>
+
+You apply it, and the table rearranges. The filters sit where filters always sit. You can remove one by hand, change the sort, or undo the whole change.
+
+No account records went to a model, and no agent clicked through menus. Nothing generated a paragraph. Something in that exchange had to understand a sentence, though, and it is worth asking what kind of intelligence that took.
+
+## We have confused intelligence with generation
+
+Large language models changed what developers reach for. To make an application smarter, the usual move is to write a system prompt, describe the application, define some tools, ask for structured output, validate the response, and hope the model did what we meant.
+
+That works often enough to have become the default. Look at what the model is actually being asked to do in a few ordinary features:
+
+- Which customer does this support request refer to?
+- Is this document an invoice or a contract?
+- What amount and date does this sentence contain?
+- Which workflow should handle this request?
+- Which column does the user want to sort?
+- Should the agent proceed, or ask first?
+
+None of these needs new text. Each is recognition, classification, extraction or selection. We are using systems that can draft a novel to answer questions that look like an intelligent version of a `switch` statement.
+
+A large language model can do these tasks. The useful question is whether generation is the right primitive for them.
+
+## The intelligent switch statement
+
+Conventional software is very good at acting once it knows which condition holds. If an invoice exceeds a limit, require approval. If an account breaches a threshold, raise an alert. If a user clicks a column, sort by it.
+
+The hard part has always been getting from messy human input to that condition. Take the instruction "handle this as a priority". A conventional program needs a priority field someone filled in. A generative model can write a JSON object describing the request. What the application needs is narrower: does this request meet our definition of high priority?
+
+That can be asked as a bounded question. Given the request, pick one: critical, high, normal, low, or not enough information.
+
+The application defines the possible answers. The model contributes judgment about meaning. The application decides what happens next. The result behaves like a new software primitive, a conditional that compares meaning instead of values.
+
+## A different kind of model
+
+Researchers and vendors have started to separate these tasks from text generation.
+
+In "Small Language Models are the Future of Agentic AI" (2025), researchers at NVIDIA argue that agentic systems mostly "perform a small number of specialized tasks repetitively and with little variation", and that smaller, specialized models suit that work. It is a position paper: it makes the case rather than proving it. Anthropic's guide to building effective agents makes a related point about routing: "classification can be handled accurately, either by an LLM or a more traditional classification model/algorithm."
+
+Size is one axis. Whether the model generates tokens at all is another. GLiNER, published at NAACL in 2024, extracts named entities with a bidirectional encoder. Its authors describe "parallel entity extraction, an advantage over the slow sequential token generation of LLMs."
+
+TypeSafe AI goes further with what it calls System One models. Its first, Jev, takes "unstructured state in" and gives "typed probabilistic decisions out": the developer defines the possible outputs in advance, and the model returns a choice among them with what TypeSafe describes as calibrated probabilities.
+
+<Figure
+  id="two-approaches"
+  caption="Two ways to get a decision from a model. Both still need the application to check the result. They differ in what the model is asked to produce."
+/>
+
+One approach asks a model to construct an answer, which the application then parses and checks. The other asks it to choose within a space the application has already defined. Neither is better everywhere. For a large share of the decisions inside ordinary software, the second fits the job.
+
+## Agentic doesn't have to mean autonomous
+
+Much of the talk about agents assumes that intelligent software must pursue goals on its own, operate tools, and finish whole workflows. That is one kind of agency. Another is closer at hand: shortening the distance between what a person means and what the application can already do.
+
+An enterprise application can have hundreds of controls, dozens of views, filter builders, menus and settings. The capability is all there. The person using it has to know how to reach it. Someone who understands their business completely can still spend minutes assembling a view they could describe to a colleague in one sentence.
+
+That doesn't call for replacing the interface. It calls for a second way into it, where the person states the intent and the application maps it onto its own controls. Both routes should end at the same application behaviour.
+
+## The interface is the answer
+
+Chat has become the default destination for intelligence in software. Ask about a dataset and get a summary. Ask for a set of accounts and get a description of which ones match.
+
+In many applications the most useful response isn't language. It is a change in what the application shows. If I ask to see overdue invoices, I want the list of overdue invoices, in a form I can sort and open, not a paragraph telling me they exist.
+
+The idea is older than generative AI. In 1999, Eric Horvitz of Microsoft Research set out principles for mixed-initiative interfaces, seeking "an elegant coupling of automated services with direct manipulation." Twenty years later, Amershi and colleagues at Microsoft published guidelines for human-AI interaction that include "support efficient correction" and "scope services when in doubt."
+
+Both point the same way. An intelligent feature should leave the person able to inspect the result, refine it, correct it, and undo it. Sometimes the best response an intelligent system can give is a better arrangement of the interface the person already knows.
+
+## From intent to view
+
+GridCue is our attempt to build this for one kind of interface, the data grid.
+
+A grid is a good place to start because its capabilities are already explicit. It knows its columns, their types, and which filters, sorts and groupings each allows. There is no reason to give a model open control of it. The application can describe what it can do and ask a model to help decide which of those capabilities a request refers to.
+
+The request from the opening breaks into a handful of narrow decisions. Which kind of account is meant, and which column holds it? Which column measures concentration, and how does it compare with 10%? Which column groups the rows, and which way should the sort run?
+
+<Figure
+  id="intent-to-action"
+  caption="The model resolves what the request means. Code builds the plan, checks it against what the application allows, and shows it before anything changes."
+/>
+
+Once those are resolved, ordinary code builds a typed view plan, checks it against the application's columns and permissions, writes the preview, and applies it through the grid's own mechanisms. GridCue's first provider is Jev. The model never writes the filter. It picks among choices the application declared.
+
+GridCue never sends rows to the model. It sends the request, the columns and values the application chose to expose, and a summary of the current view.
+
+Uncertainty doesn't vanish. End the same request with "put the largest concentrations first" instead, and GridCue's test rules send back a question rather than a preview: "I'm not sure what to change for 'put the largest concentrations first'. Try asking to filter, sort, group, or show or hide columns." Answering costs the person a few seconds. A wrong view that looks right costs much more.
+
+## The same software, two kinds of users
+
+Applications will increasingly serve two kinds of users: people, and software agents acting for them. People use buttons, tables, forms, keyboards and natural language. Agents use APIs, tools and structured state. It is tempting to build a separate path for each.
+
+Consider an agent asked to prepare a portfolio review for a colleague. It could drive a browser, find the filters, work through the menus, and try to leave the application in the right state. Or the application could let it propose the view directly, as the same typed plan a person's request produces, checked by the same rules, shown to the person in the same preview, and undone the same way.
+
+The agent might not need a language model at all for that step. If it already knows which operation it wants, it can state the operation.
+
+<Figure
+  id="one-capability-layer"
+  caption="People and agents reach the application through one set of declared capabilities, with one set of rules and one way to review and undo."
+/>
+
+In GridCue, part of this exists. The function that validates a plan is public, and a plan can already record that it came from an API rather than a person typing. The path an agent would use to get the same preview, apply and undo doesn't exist yet. We think it is worth building, because the layer that knows what an application can do, and what it allows, will outlast any particular model, interface or agent framework.
+
+## Where generative models still belong
+
+Many tasks need a generative model's flexibility: writing a report, reconciling conflicting sources, investigating an unfamiliar problem, planning when the steps aren't known in advance.
+
+A system doing that work still meets small decisions along the way. Which document should it fetch? Does this record meet the criteria? Which tool comes next? Has the prerequisite been met? A capable system can combine generative reasoning with decision models, extraction models, conventional algorithms and plain deterministic code. No single model has to do every part.
+
+Structured output isn't the same as correct output. A decision model can misread an instruction, pick the wrong option, or be confident and wrong. It still needs representative evaluation, sensible thresholds, a way to ask, and validation in the application. The aim isn't to remove uncertainty. It is to keep it in one part of the system, where it can be measured, and to keep the consequences in code the application controls.
+
+## Intelligence as infrastructure
+
+The most useful future for intelligence in software may not be one where every application has a chat window. A search field that understands meaning, a workflow that recognises an exception, a form that reads a document, a table that rearranges itself around a question: some of these will use large language models, and others classifiers, extraction models, embeddings or decision models.
+
+The person using them doesn't need to know which. We don't praise an application for using a database. We judge it by what it lets us do.
+
+So the question for a developer changes. It is less "how do we add AI to this application?" and more "where does this application need judgment, and what is the smallest kind of intelligence that can supply it?"
+
+The answer won't always be a language model. Sometimes all you need is a decision.
+
+## Sources
+
+- Peter Belcak et al. (NVIDIA Research), "Small Language Models are the Future of Agentic AI", arXiv:2506.02153, June 2025.
+- Erik Schluntz and Barry Zhang, "Building effective agents", Anthropic, 19 December 2024.
+- Urchade Zaratiana et al., "GLiNER: Generalist Model for Named Entity Recognition using Bidirectional Transformer", NAACL 2024, aclanthology.org/2024.naacl-long.300.
+- Diogo Almeida, "Introducing System One Models & Jev", TypeSafe AI blog, 15 September 2026.
+- Eric Horvitz, "Principles of Mixed-Initiative User Interfaces", CHI 1999.
+- Saleema Amershi et al., "Guidelines for Human-AI Interaction", CHI 2019.
+
+The opening request and its preview were run on GridCue 0.3.0 with the Mock Provider and the synthetic wealth dataset, on 10 December 2026. The Mock follows fixed rules. It says nothing about any model's accuracy.

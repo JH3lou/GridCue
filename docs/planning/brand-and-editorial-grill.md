@@ -146,7 +146,7 @@ Also: "As needed create icons and images using vector craft cli."
 - **Q5:** Inter only, loaded as the Site loads it today. Concepts gets an editorial layout and type scale, not a new typeface.
 - **Q6:** the owner left it open, so orange marks the probabilistic part, as recommended. Each element also carries its non-colour cue.
 - **Q7:** hand-written SVG figures, themed by CSS custom properties, which double as social PNGs.
-- **Q9:** `robots.txt` becomes `ai-train=no, search=yes, ai-input=yes`.
+- **Q9:** `robots.txt` becomes `ai-train=no, search=yes, ai-input=yes`. **Changed on 2026-12-04** by the owner's commit `d810f34`: `ai-train=yes` too, because the Site is public docs and synthetic data.
 - **Q10:** social accounts and a GitHub org are decided outside the repo. P3 still makes the avatar and banner files.
 - **Q11:** the draft is open to any change. The revision goes in P2's spec.
 - **Q12:** eval numbers appear in Concepts only where they add to the argument, always with their full scope.
@@ -231,8 +231,9 @@ Also: "As needed create icons and images using vector craft cli."
 
 **For P2 to fix on the Site:** "Anything ambiguous becomes a question, never a guess" on the home page is stronger than the evidence allows.
 
-## Where to pick up (2026-12-03)
+## Where to pick up (2026-12-10)
 
-- **Done:** rounds 1 and 2, and P1 (the marketing workspace, the AGENTS.md changes, and two glossary terms). P1 waits for the owner's review.
-- **Next:** P2. Run the design pass (`emil-design-eng`, `better-ui`, `principle-experience-first`), then write the spec for Ideas, the Blog, the figures, per-article images, RSS and metadata, the content scripts, and the revised Ideas 001. The plan follows the spec's approval.
+- **Done:** rounds 1 and 2, and P1 (committed as `970e719`). On 2026-12-10 the owner confirmed that the mandate and the essay draft may stay public in the repo.
+- **Written, waiting for the owner:** the P2 spec, `docs/superpowers/specs/2026-12-10-site-publications-design.md`, with its design pass in section 7. Also the revised Ideas 001, `marketing/content/drafts/ideas-001-intelligence-without-generation.mdx`, whose change list is the spec's section 11.
+- **Next:** once the spec is approved, write the plan at `docs/superpowers/plans/2026-12-10-site-publications.md`. Its first step is a throwaway HTML prototype of the essay page and its three figures.
 - **Inputs, verbatim:** the mandate is `docs/planning/brand-and-editorial-mandate.md`. The Concepts 001 draft and its notes are `marketing/content/drafts/intelligence-without-generation.md`.
