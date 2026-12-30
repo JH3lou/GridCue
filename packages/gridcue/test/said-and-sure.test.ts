@@ -30,9 +30,11 @@ const schema = defineSchema(
     },
   },
 );
-const run = (text: string, ...clauses: Array<Partial<ClauseResolution>>) => {
+const run = (text: string, ...clauses: Array<Partial<ClauseResolution>>) => compileWith(undefined, text, ...clauses);
+function compileWith(answers: Record<string, string> | undefined, text: string, ...clauses: Array<Partial<ClauseResolution>>) {
   const input = normalize(text);
   return compile({
+    ...(answers ? { answers } : {}),
     input,
     resolution: {
       clauses: (clauses.length > 0 ? clauses : [{}]).map((c, i) => ({
@@ -51,7 +53,7 @@ const run = (text: string, ...clauses: Array<Partial<ClauseResolution>>) => {
     mentions: matchMentions(input.clauses, schema.columns.filter(isExposed), { rowNoun: schema.rowNoun }),
     newId: (p) => `${p}_1`,
   });
-};
+}
 const hide = (kind: number, id = "columns.hide"): Partial<ClauseResolution> => ({
   families: [{ id: "columns.hide", confidence: 0.58 }],
   kind: { id, confidence: kind },
@@ -75,6 +77,14 @@ describe("a change the words say and the provider is sure of (ADR 0041, rule 1)"
   it("is not taken when the words don't say it, or say another change", () => {
     expect(run("close the custodian accounts", hide(0.97)).status).toBe("needs_clarification");
     expect(run("hide custodian", hide(0.97, "sort")).status).toBe("needs_clarification");
+  });
+
+  it("is not taken when the words say another change too (review finding)", () => {
+    // "Column" says a show, but "hide" says a hide: a change type of show would show the column the User hides.
+    const show = { families: [{ id: "columns.show", confidence: 0.58 }], kind: { id: "columns.show", confidence: 0.97 } };
+    expect(run("hide the custodian column", { ...show, columns: [{ id: "custodian", confidence: 0.95 }] }).status).toBe(
+      "needs_clarification",
+    );
   });
 
   it("never takes a filter", () => {
@@ -120,5 +130,31 @@ describe("an amount by its column (ADR 0041, rule 2)", () => {
 
   it("asks for a part that doesn't read as a view request", () => {
     expect(run("close accounts where market value is over $1m").status).not.toBe("ready");
+  });
+
+  // Review findings: each was a ready plan the User didn't ask for, where the base asked.
+  it("asks where the provider scores the column below the Mention floor", () => {
+    const plan = run("market value is over $1m", { columns: [{ id: "market_value", confidence: 0.1 }] });
+    expect(plan.status).not.toBe("ready");
+    expect(plan.evidence.some((e) => e.key === "c0.amount")).toBe(false);
+  });
+
+  it("keeps a filter the User declined declined", () => {
+    const plan = compileWith({ "c0.family.filter": "none" }, "market value is over $1m", {
+      families: [{ id: "filter", confidence: 0.7 }],
+    });
+    expect(plan.status).not.toBe("ready");
+  });
+
+  it("asks beside a clear, or a word that leaves rows out", () => {
+    for (const text of [
+      "clear market value over $1m",
+      "accounts without market value over $1m",
+      "accounts except market value over $1m",
+      "accounts excluding market value over $1m",
+      "accounts not market value over $1m",
+      "accounts other than market value over $1m",
+    ])
+      expect(run(text).status, text).not.toBe("ready");
   });
 });

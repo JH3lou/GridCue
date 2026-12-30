@@ -303,6 +303,13 @@ export const ADJACENT_COMPARISON =
 const SAID_AND_SURE = 0.9;
 
 /**
+ * A word that leaves rows out or negates, as `LEAVES_OUT` in `core/mentions.ts` lists them, each a whole word: a part
+ * that holds one is never read as an amount by its column (ADR 0041, rule 2), since its condition may be the opposite.
+ */
+const AMOUNT_RULE_LEAVES_OUT =
+  /(?<![\p{L}\p{N}'])(?:non|not|no|nor|never|excluding|exclude|excludes|except|but|other than|apart from|besides|without|remove)(?![\p{L}\p{N}'])|n't(?![\p{L}])/u;
+
+/**
  * The column a part's amount belongs to by its words alone (ADR 0041, rule 2): the part names one column, and no value,
  * and holds one amount, read with a comparison, outside any code-read filter, with only `ADJACENT_COMPARISON`'s words
  * from the column's name to the amount. The column must take a filter and hold an amount of that kind.
@@ -1920,12 +1927,17 @@ export const compile = (c: CompileInput): ViewPlan => {
       // a clear: no word check says a filter, and clears have their own rule.
       const placed = { clause, mentions: partMentions, codeRead, schema: c.schema };
       const sure = res.kind && res.kind.confidence >= SAID_AND_SURE ? res.kind : undefined;
+      // The words must say that change and no other: "hide the custodian column" says a hide, so a change type of show
+      // isn't taken from "column". Show-only says a show too.
+      const saysOnly = (id: string) =>
+        saysChange(placed, id) &&
+        [...SAID_CHANGES].every((f) => f === id || (id === "columns.only" && f === "columns.show") || !saysChange(placed, f));
       if (
         sure &&
         SAID_CHANGES.has(sure.id) &&
         answers[`${key}.family.${sure.id}`] === undefined &&
         !accepted.some((f) => f.id === sure.id) &&
-        saysChange(placed, sure.id)
+        saysOnly(sure.id)
       ) {
         const at = middling.findIndex((f) => f.id === sure.id);
         if (at >= 0) middling.splice(at, 1);
@@ -1934,11 +1946,17 @@ export const compile = (c: CompileInput): ViewPlan => {
       }
       // A part that names a column and an amount, with only comparison words between them, filters on that column when
       // nothing else in it asks for another change: "market value is over $1m" (ADR 0041, rule 2; ADR 0014's only-reading
-      // for amounts).
+      // for amounts). Never where the provider scored that column below the Mention floor, where the User declined a
+      // filter for the part, beside a clear, or beside a word that leaves rows out ("accounts without market value over
+      // $1m"): each asks, as before.
       const amountColumn = amountByItsColumn(clause, own, codeRead, column);
       let amountPick: Pick | undefined;
       if (
         amountColumn &&
+        mentionedColumns.includes(amountColumn) &&
+        answers[`${key}.family.filter`] === undefined &&
+        !governedClears(unquoted(clause.text)).hasClearVerb &&
+        !AMOUNT_RULE_LEAVES_OUT.test(unquoted(clause.text)) &&
         mentionedValues.length === 0 &&
         clause.limit === undefined &&
         accepted.length === 0 &&
