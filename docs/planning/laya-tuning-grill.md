@@ -327,3 +327,21 @@ Run A measured untuned Laya 0.5.3 (English checkpoint, pinned by hash) on the sy
   - On MPS, a forward pass of 5 or more rows runs in fp16.
   - The checkpoint's temperature for choices with 11 or more options is invalid and clamped, so those choices are uncalibrated.
 - **A wording slip in today's questions.** `jev.ts` builds "Does The request step …" with a capital T mid-sentence. Jev and Laya both read it. The pilot keeps the question set fixed, so this is noted, not changed.
+
+## Decisions after Run A (2026-12-30)
+
+Run A's report raised four questions.
+
+1. **Run B,** the oracle check and the fp32 baseline. *Recommended:* go.
+2. **A value-only aside** ("Just border was a topic at lunch!") still filters, because GridCue's Jev client drops Jev's "no change" answer. *Recommended:* an ADR to pass "no change" through, then its own `fix(core)` PR.
+3. **The tuning code branches** have no PRs. *Recommended:* keep them unopened until the pilot shows a result.
+4. **"Does The request step …"**, a capital T mid-sentence in every Jev question. *Recommended:* leave it during the pilot so the question set stays fixed, and fix it afterwards.
+
+| # | Owner's answer, verbatim |
+| --- | --- |
+| 1 | Rub B: go |
+| 2 | Agree that Just border was a topic at lunch! Should be no change and pls fix |
+| 3 | Create draft PRs for the tuning code branches so we have remote copies of our progress |
+| 4 | Agree on 4 |
+
+The owner also asked for the untuned benchmarks in the repo, with a PR showing progress (#77). Answer 3 overrides the plan's "no PR until asked" for the tuning branches: they are open as drafts (#74 to #76).
