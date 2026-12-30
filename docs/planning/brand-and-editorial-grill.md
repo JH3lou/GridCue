@@ -260,4 +260,4 @@ The [revised outline](../../marketing/content/drafts/ideas-001-outline.md) incor
 - other projects;
 - the owner's fuller closing.
 
-The sales examples were rerun independently and match. The title is still open: "The Cost of a One-Word Answer" or "Overqualified".
+The sales examples were rerun independently and match. The outline was then rebuilt around four requests from one input field. The owner locked the title: "Not Every Agentic Experience Needs Generative AI", subtitled "Optimizing the intelligence between user intent and action".

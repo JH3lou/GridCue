@@ -6,11 +6,11 @@ owner_approved: no
 claims: [C-VIEW, C-PREVIEW, C-ATOMIC, C-UNDO, C-CLOSED, C-ASK, C-PROVIDERS, C-ROWS, C-LAYA, C-CLEF, C-CONFIDENCE, C-ROUTE, C-SETUP, C-BAR]
 ---
 
-# One Input, Five Kinds of Intelligence
+# Not Every Agentic Experience Needs Generative AI
 
-*How human judgment, deterministic code, classification, extraction and generative models can share one interface.*
+*Optimizing the intelligence between user intent and action*
 
-Ideas 001 · Annotated outline for a 2,400-word essay · working title (see the editorial notes)
+Ideas 001 · Annotated outline for a 2,400-word essay · title locked by the owner on 2026-12-30
 
 > This revision restructures the combined outline around the owner's direction of 2026-12-30. The continuous experience is the central narrative: four requests made from one input field. The economics come later, to explain why that experience is practical. The thesis is stated as an architectural argument, with each empirical claim limited to where its evidence applies. The model survey is cut to the few models the argument needs.
 
@@ -46,7 +46,7 @@ The second half of the leader's request ("tell me why") is a different kind of r
 
 Today each row lives in a different product: a reporting tool, an AI assistant, a spreadsheet, a messaging app. The person has to decide which tool fits before expressing what they want, and has to carry the context between tools by hand.
 
-The person shouldn't have to choose the tool first. The software should recognize which experience the person is asking for, and keep track of which deals "these" and "the largest one" refer to as the person moves from one request to the next. The rest of the essay takes the four rows in turn, then shows how software can recognize which row a request belongs to, and why that has become practical.
+The person shouldn't have to choose the tool first. The software should recognize which experience the person is asking for, and keep track of which deals "these" and "the largest one" refer to as the person moves from one request to the next. That is what this essay means by an agentic experience: software that works out what kind of help a request needs, and carries it out with the person's confirmation. Only one of the four rows needs a generative model. The rest of the essay takes the four rows in turn, then shows how software can recognize which row a request belongs to, and why that has become practical.
 
 ## 3. Developers used to build every path by hand · 300 words
 
@@ -183,13 +183,7 @@ The more interesting change isn't that one kind of model is cheaper than another
 
 **The argument, as stated above.** It replaces #81's "Most of the AI inside an application is picking from a list…", which made broad claims the evidence doesn't establish universally (feedback relayed by the owner, 2026-12-30). Every empirical sentence is limited to where its source applies.
 
-**Title.** The audience is developers, so the title should be technical and relevant, not catchy for end users. The owner rejected both "The Cost of a One-Word Answer" and the long "Intelligence Between Intent and Action" pairing.
-
-| Title | Subtitle |
-| --- | --- |
-| **One Input, Five Kinds of Intelligence** (proposed) | How human judgment, deterministic code, classification, extraction and generative models can share one interface |
-| Stop Making Users Pick the Tool | One input field, routed to rules, classifiers, LLMs and people |
-| The Intent Router | Recognizing which experience a person is asking for |
+**Title, locked by the owner on 2026-12-30.** "Not Every Agentic Experience Needs Generative AI", subtitled "Optimizing the intelligence between user intent and action". The audience is developers, so the title is technical and relevant rather than catchy for end users. VOICE.md says not to use "agentic" as an empty adjective, so section 2 must say what the essay means by an agentic experience: software that recognizes which of the four kinds of request a person is making and carries it out, with the person's confirmation.
 
 **What was cut, and where it goes.** The wider survey moves to the source registry, and could become a Blog post: Drex, NuExtract, Qwen3-Embedding, ModernBERT, SetFit, NLI classifiers, semantic-router, CopilotKit, A2UI, json-render, AG Grid's AI Toolkit and MUI X's AI Assistant. The JSONSchemaBench paragraph and the Horvitz citation are cut for length. Either can return if the draft runs short.
 
