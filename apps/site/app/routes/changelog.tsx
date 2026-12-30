@@ -1,11 +1,12 @@
 import { HomeLayout } from "fumadocs-ui/layouts/home";
 import type { ReactNode } from "react";
 import { baseOptions } from "@/lib/layout.shared";
+import { pageMeta } from "@/lib/seo";
 import changelog from "../../../../packages/gridcue/CHANGELOG.md?raw";
 import type { Route } from "./+types/changelog";
 
 export function meta(_: Route.MetaArgs) {
-  return [{ title: "Changelog · GridCue" }, { name: "description", content: "What changed in each GridCue release." }];
+  return pageMeta({ title: "Changelog · GridCue", description: "What changed in each GridCue release.", path: "/changelog" });
 }
 
 /** Renders the package's CHANGELOG.md: headings, bold, code and lists, which is all it uses. */

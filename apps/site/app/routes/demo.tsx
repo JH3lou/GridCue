@@ -7,13 +7,16 @@ import { SUGGESTIONS } from "@/components/demo/suggestions";
 import { useWealthDemo } from "@/components/demo/use-wealth-demo";
 import { WealthTable } from "@/components/demo/wealth-table";
 import { baseOptions } from "@/lib/layout.shared";
+import { pageMeta } from "@/lib/seo";
 import type { Route } from "./+types/demo";
 
 export function meta(_: Route.MetaArgs) {
-  return [
-    { title: "Demo · GridCue" },
-    { name: "description", content: "Try GridCue on 500 synthetic accounts, in your browser, with no key. Then compare Jev's strategies." },
-  ];
+  return pageMeta({
+    title: "Demo: ask a data grid in plain language · GridCue",
+    description:
+      "Filter, sort and group 500 synthetic accounts by asking in plain language, in your browser, with no key. Then compare Jev's strategies.",
+    path: "/demo",
+  });
 }
 
 const TABS = ["Try it", "Compare strategies"] as const;
