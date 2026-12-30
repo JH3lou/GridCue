@@ -2666,6 +2666,12 @@ export const compile = (c: CompileInput): ViewPlan => {
             COLUMN_FAMILIES[family]?.every((cap) => col.capabilities.includes(cap)),
           );
           if (answered) note(answerKey, answered.id, 1, "user");
+          // In a part with this one change, the User's answer stands in for a named column that can't take it: "hide
+          // assignee or topic" names a filter-only column and asks which column to hide. Its words are not left unused.
+          if (answered && viewFamilies.length === 1)
+            for (const id of mentionedColumns)
+              if (!COLUMN_FAMILIES[family]?.every((cap) => column(id)?.capabilities.includes(cap)))
+                evidence.push({ key: `dropped:${key}.mention`, selectedId: id, confidence: 1, source: "user" });
           // A name several columns share ("available cash" for Available Cash $ and Available Cash %) is ambiguous
           // however sure the provider is of one of them: the part asks which, as it does when the provider picks none.
           // A column the User named in full ("available cash $") is theirs (live real-Host fix).
