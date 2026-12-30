@@ -238,14 +238,15 @@ Also: "As needed create icons and images using vector craft cli."
 - **Next:** once the spec is approved, write the plan at `docs/superpowers/plans/2026-12-10-site-publications.md`. Its first step is a throwaway HTML prototype of the essay page and its three figures.
 - **Inputs, verbatim:** the mandate is `docs/planning/brand-and-editorial-mandate.md`. The Concepts 001 draft and its notes are `marketing/content/drafts/intelligence-without-generation.md`.
 
-## Ideas 001 editorial round (2026-12-30)
+## Ideas 001 editorial review (2026-12-30)
 
-The [outline](../../marketing/content/drafts/ideas-001-outline.md) proposes the next revision. These are editorial recommendations for review. They leave the original notes, the first MDX draft and the publication URL intact.
+The [revised outline](../../marketing/content/drafts/ideas-001-outline.md) incorporates the owner’s reviews of [#79](https://github.com/JH3lou/GridCue/pull/79) and [#81](https://github.com/JH3lou/GridCue/pull/81). It leaves the original notes, MDX draft and publication URL intact.
 
-| Question | Recommendation | Reason |
-| --- | --- | --- |
-| What should the reader reconsider? | Lead with “The Intelligence Between Intent and Action” and put the cost question in the subtitle. | A title about doing without generation gives away the answer before the reader encounters a task that benefits from it. |
-| How can the opening reach beyond one industry? | Follow two deals through a meeting, then test the same ambiguity in marketing and engineering. | A one-day delay can matter more than a week. The reader has a reason to care who defines a term before seeing any architecture. |
-| How much copy belongs in this round? | Include the opening, transitions, a worked preview and the ending in a separate outline. | The owner can judge the rhythm and argument before replacing the draft. |
+| Editorial decision | Revision |
+| --- | --- |
+| What does the title promise? | “The Cost of a One-Word Answer” opens with the measured cost of classifying news. The proposed title is still under review. |
+| What can a reader judge from the outline? | Each section gives the argument in prose. Evidence, reproduction details and the proposed interactive example appear separately. |
+| When does generation help? | A classifier can handle standard phrasing. A short rewrite can clarify wording before classification. Missing business rules require a person. Open questions can lead to an AI conversation. |
+| How does the intent bar use GridCue? | One user adapted the library for a larger application. The [claims register](../../marketing/CLAIMS.md) defines the limits on the example, including what stays private. |
 
-**Facts gathered.** The same preview selected different deals under two definitions of “slipped.” The outline records the synthetic setup, and the [claim register](../../marketing/CLAIMS.md) distinguishes the released Jev integration from the local Laya pilot. The [source registry](../../marketing/operations/source-registry.md) records the model cards, projects and cost comparison.
+**Facts gathered.** The sales preview now names the quarter boundary explicitly. The [source registry](../../marketing/operations/source-registry.md) documents the news study and model capabilities. The outline omits the earlier GridCue benchmarks pending updated measurements.
