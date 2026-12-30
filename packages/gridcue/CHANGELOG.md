@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Words a Host-declared name places belong to that column with every provider. Where "Assignee or topic" is one column's name, "hide assignee or topic" names that column, so a provider's pick of Assignee or Topic is left out. With Jev, the part asked a different question from run to run, and one suggested "hide Assignee and Topic". It now asks "Which column should be hidden?" every time, with a choice of each column that can be, as the Mock Provider did.
 - A name several columns share asks which one with every provider, even when the provider is sure of one. With Jev, "hide available cash" on a grid with Available Cash $ and Available Cash % hid Available Cash $. It now asks "“available cash” could mean Available Cash $ or Available Cash %. Which column should be hidden?", as the Mock Provider did. A name the User completes ("available cash $") is still applied.
 - A part with a count ("top 10", "largest 5") is a sort with every provider. With Jev, "show the top 10 accounts" and "group by household, then top 3 by aum" could ask "I'm not sure what to change for …" with no choices, or "Did you want to sort the rows?", where the Mock Provider sorts. They now sort, and keep or note the count as before.
 - Beside a House Term or another filter GridCue's code reads, only the `rowNoun`'s own words are read as the rows. A longer name of the column that holds it as an alias is that column: "show the account number column for large accounts" shows Account number, where it asked.
