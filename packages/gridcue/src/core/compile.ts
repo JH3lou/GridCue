@@ -1964,6 +1964,14 @@ export const compile = (c: CompileInput): ViewPlan => {
         accepted.push(codeReadPick);
         evidence.push({ key: `${key}.codeRead`, selectedId: "filter", confidence: 1, source: "deterministic" });
       }
+      // A count ("top 10", "largest 5") ranks the rows, so a part with one is a sort when the provider accepted no other
+      // change for it: "show the top 10 accounts", "top 3 by aum" (ADR 0018). Jev can leave such a part with no family
+      // it is sure of, where it would otherwise ask "I'm not sure what to change" or "Did you want to sort the rows?".
+      if (clause.limit !== undefined && !accepted.some((f) => isView(f.id))) {
+        for (const f of [...middling]) if (isView(f.id)) middling.splice(middling.indexOf(f), 1);
+        accepted.push({ id: "sort", confidence: 1 });
+        evidence.push({ key: `${key}.count`, selectedId: "sort", confidence: 1, source: "deterministic" });
+      }
       const settled = settleFamilies(accepted, middling, viable, { separable, kind: res.kind });
       const families = settled.kept;
       if (settled.byKind && res.kind)
@@ -2641,6 +2649,30 @@ export const compile = (c: CompileInput): ViewPlan => {
             COLUMN_FAMILIES[family]?.every((cap) => col.capabilities.includes(cap)),
           );
           if (answered) note(answerKey, answered.id, 1, "user");
+          // A name several columns share ("available cash" for Available Cash $ and Available Cash %) is ambiguous
+          // however sure the provider is of one of them: the part asks which, as it does when the provider picks none.
+          // A column the User named in full ("available cash $") is theirs (live real-Host fix).
+          const said = ` ${nameKey(clause.text)} `;
+          const shared = answered
+            ? undefined
+            : cols
+                .filter((col) => !mentionedColumns.includes(col.id))
+                .flatMap((col) => [col.label, ...(col.aliases ?? [])].map((name) => nameKey(name)))
+                .filter((name) => name && said.includes(` ${name} `))
+                .map((name) => ({
+                  name,
+                  sharing: columnsNamed(name).filter((col) => COLUMN_FAMILIES[family]?.every((cap) => col.capabilities.includes(cap))),
+                }))
+                .find(({ sharing }) => sharing.length > 1 && !sharing.some((col) => mentionedColumns.includes(col.id)));
+          if (shared) {
+            clarifications.push({
+              id: answerKey,
+              prompt: `“${shared.name}” could mean ${shared.sharing.map((col) => col.label).join(" or ")}. Which column should be ${COLUMN_WORD[family]}?`,
+              options: shared.sharing.map((col) => ({ id: col.id, label: col.label })),
+              required: true,
+            });
+            continue;
+          }
           // A provider's own term wins. Core names one only when no "Did you mean …?" is pending here and the
           // Clause named nothing it recognised: it never calls a Host-declared name unknown.
           const pending = clarifications.some((q) => q.id.startsWith(`${key}.column.`));
