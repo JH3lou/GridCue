@@ -49,6 +49,7 @@ Negation has its own rules. "Don't show …" already asks before this point. "Do
 - **A held-out set of at least 12 cases, written before the code.**
   - It includes each family's words with low family scores and a confident change type.
   - It also includes negatives: a hide word inside a name, negation, a change type that disagrees with the words, an amount with no comparison word, and an amount by a column that can't filter.
+  - It is `evals/cases-said-and-sure-heldout.jsonl`, 26 cases, each with a scripted provider answer.
 - **No new wrong views.** Eval totals show no new `unsafe` result and no new `mismatch`.
 - **A live rerun of q1-06.** It ends with one question, about "concentration".
 - **An ablation for each rule.** A rule that changes no live case is removed, as the "more than one change" question was (ADR 0014).
