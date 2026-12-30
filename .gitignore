@@ -18,3 +18,7 @@ examples/next/CLAUDE.md
 # Laya tuning pilot: no weights or generated data inside the repo
 tuning/laya/.venv/
 tuning/laya/out/
+tuning/laya/harness/.venv/
+tuning/laya/harness/**/__pycache__/
+tuning/laya/harness/.pytest_cache/
+tuning/laya/harness/.ruff_cache/
