@@ -146,6 +146,9 @@ The defaults are `ready` 0.85 and `clarify` 0.65. They are unchanged since the f
   - An add-a-level answer appends to the current sort or grouping.
   - With reversal wording, an outer answer decides nesting.
   - A value named before another change's verb is a filter.
+- **Words and provider agree** (ADR 0041).
+  - A sort, grouping, show, show-only or hide the part's words say is used, whatever its family score, when the change-type answer names it at 0.9 or more. Never a filter or a clear.
+  - A column and an amount with only comparison words between them filter, when nothing else in the part asks for another change.
 - **Domain declarations** (ADR 0015).
   - A value group names several values at once.
   - An excluded value filters to the others.

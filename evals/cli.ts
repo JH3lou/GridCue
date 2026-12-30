@@ -731,7 +731,8 @@ const queryWithoutHeldOut = await run(new URL("./cases-query-without-heldout.jso
 // negatives (a change type under 0.9, one the words don't say or that disagrees with them, negation, a group or hide
 // word inside a name or quotes, a filter, a clear, an amount with no comparison word, by a column that can't filter on
 // it, beside another change, or with another word between). Before the code: 2 exact, 11 asked as labelled, 13 safe
-// misses (each of the readings), no wrong view, of 26. Its safe misses are reported, not failed; a wrong view fails.
+// misses (each of the readings), no wrong view, of 26. After it: 13 exact, 13 asked as labelled, of 26. Every case must
+// match.
 const saidAndSureHeldOut = await run(new URL("./cases-said-and-sure-heldout.jsonl", import.meta.url), "cases-said-and-sure-heldout.jsonl");
 
 // Applying a view the user did not ask for is release-blocking with any provider.
@@ -818,6 +819,7 @@ const mockMustMatch = [
   totalFunctions,
   atOrAbove,
   hideColumnWhere,
+  saidAndSureHeldOut,
 ];
 // The TanStack run, after every Rows Adapter set, so the TanStack count path is in the gate (operation set spec,
 // section 10). It prints one totals line, and a line for each case that fails. With `--live` it would ask the model

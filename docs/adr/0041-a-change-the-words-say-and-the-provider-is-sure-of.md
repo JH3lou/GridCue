@@ -1,6 +1,6 @@
 # A change the words say and the provider is sure of
 
-**Status:** accepted by the owner (2026-12-30). Not yet built.
+**Status:** accepted by the owner (2026-12-30).
 
 "Hide concentration where market value is over $1m" asks "I'm not sure what to change for …" about both of its parts with Jev. A person would ask about one thing at most: no column on that grid is called "concentration".
 
