@@ -11,6 +11,7 @@
     "dev:vite": "pnpm build && pnpm --filter @gridcue-internal/example-vite dev",
     "dev:next": "pnpm build && pnpm --filter @gridcue-internal/example-next dev",
     "dev:site": "pnpm --filter @gridcue-internal/site dev",
+    "dev:admin": "pnpm --filter @gridcue-internal/admin dev",
     "build:site": "pnpm --filter @gridcue-internal/site build",
     "lint": "biome check . && oxlint",
     "format": "biome check --write .",
