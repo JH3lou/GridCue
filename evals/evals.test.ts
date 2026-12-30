@@ -340,6 +340,18 @@ describe("text forms, third held-out set, with the Mock Provider", () => {
 // Held-out sentences that hold a form and are not view requests, and held-out scripted provider picks, labelled before
 // the code and first run after it (2026-11-14). Every case must match: of 25 sentences, 20 asked and 5 refused, none
 // ready; of 25 picks, 25 exact, each pick the words don't name dropped. Before the code, 9 picks showed a wrong view.
+// Asides that name only a value and ask for nothing, each with Jev's "no change" answer scripted, beside requests that
+// name a value and must still filter (ADR 0041). Labelled before the fix (2026-12-30). Every case must match.
+describe("asides that name only a value", () => {
+  const ledgerProvider = createMockProvider(mockOptionsFor({ schema: "ledger" }));
+  for (const c of loadCases(new URL("./cases-value-asides.jsonl", import.meta.url))) {
+    it(`cases-value-asides.jsonl: ${c.id}`, async () => {
+      const result = await runCase(c, c.schema === "ledger" ? ledgerProvider : provider);
+      expect(result.verdict, JSON.stringify(result.plan, null, 1)).toMatch(/^(exact|safe_abstention|rejected)$/);
+    });
+  }
+});
+
 describe("not requests and provider picks, held-out sets, with the Mock Provider", () => {
   const ledgerProvider = createMockProvider(mockOptionsFor({ schema: "ledger" }));
   for (const file of ["cases-not-requests-heldout.jsonl", "cases-provider-picks-heldout.jsonl"]) {

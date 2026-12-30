@@ -144,7 +144,7 @@ The optional questions a strategy can ask. Each fills an optional field of `Clau
 | Signal | Asks | Fills |
 | --- | --- | --- |
 | `roles` | For each column and each of sort, group, show and hide: does the Clause ask to do that to this column? | `roles` |
-| `kind` | Which kind of change the Clause mainly asks for, as one choice over the families. | `kind` |
+| `kind` | Which kind of change the Clause mainly asks for, as one choice over the families and "no change". | `kind` |
 | `adds` | If the Clause sorts or groups, does it add a level to the current sort or grouping rather than replace it? | `adds` |
 | `outer` | For reversal wording such as "advisor within custodian", which named column is the outer grouping or primary sort. Asked only when the wording matches and the Clause names more than one column. | `outer` |
 | `values` | One yes/no question per enum value, so several values can be yes ("retirement accounts" = IRA and Roth IRA). Off by default. Without it, the provider asks one choice question per enum column. | `values` |

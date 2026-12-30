@@ -280,7 +280,7 @@ export const createJevProvider = (options: JevProviderOptions): IntentProvider =
         if (!a || typeof a.noul !== "number") throw new GridCueError("PROVIDER_MALFORMED", "Jev omitted an answer.");
         return a.noul;
       };
-      const pickOf = (key: string, allowed: string[]): Pick | undefined => {
+      const choiceOf = (key: string, allowed: string[]): Pick => {
         const a = answers[key];
         if (!a) throw new GridCueError("PROVIDER_MALFORMED", "Jev omitted an answer.");
         if (typeof a.choice !== "string" || !allowed.includes(a.choice))
@@ -289,7 +289,11 @@ export const createJevProvider = (options: JevProviderOptions): IntentProvider =
         const probability = a.probabilities?.[a.choice];
         if (typeof probability !== "number" || probability < 0 || probability > 1)
           throw new GridCueError("PROVIDER_MALFORMED", "Jev omitted a choice probability.");
-        return a.choice === "none" ? undefined : { id: a.choice, confidence: probability };
+        return { id: a.choice, confidence: probability };
+      };
+      const pickOf = (key: string, allowed: string[]): Pick | undefined => {
+        const pick = choiceOf(key, allowed);
+        return pick.id === "none" ? undefined : pick;
       };
       return {
         clauses: request.clauses.map((clause): ClauseResolution => {
@@ -342,7 +346,8 @@ export const createJevProvider = (options: JevProviderOptions): IntentProvider =
               if (key in questions) roles.push({ columnId: c.id, family, confidence: yes(key) });
             });
           });
-          const kind = `${q}_kind` in questions ? pickOf(`${q}_kind`, [...families, "none"]) : undefined;
+          // "No change to the view" is an answer of its own, passed on with its probability (ADR 0041).
+          const kind = `${q}_kind` in questions ? choiceOf(`${q}_kind`, [...families, "none"]) : undefined;
           const outer: NonNullable<ClauseResolution["outer"]> = [];
           for (const key of Object.keys(questions)) {
             const m = key.match(/^c(\d+)_outer(\d+)_(\d+)$/);
