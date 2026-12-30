@@ -437,6 +437,16 @@ const BY_NEXT = /^\s+by\b/;
 /** Before the word when it is the text to match: "household contains group", "accounts named group". */
 const TEXT_MATCH_BEFORE =
   /\b(?:contains?|containing|named|called|matching|matches|like|(?:starts?|starting|begins?|beginning|ends?|ending)\s+with)\s+$/;
+/**
+ * Unquoted words after a word GridCue reads as "containing", to the end of the part: "account name contains trust".
+ * Only the containing words count: quoted text after "starts with" or "named" is not read either.
+ */
+const UNQUOTED_TEXT_AFTER = new RegExp(String.raw`\b(${CONTAINING_WORDS.join("|")})\s+([^\s"][^"]*?)[\s.!?]*$`);
+/** The part written with its unquoted text to match in quotes, as a question shows it: `account name contains "trust"`. */
+const quotedForm = (text: string) => {
+  const m = UNQUOTED_TEXT_AFTER.exec(text);
+  return m ? `${text.slice(0, m.index)}${m[1]} "${m[2]}"` : undefined;
+};
 /** Marks where a name or quoted text was, so the words on either side of it don't touch. */
 const NAME_MARK = "\u{fffc}";
 /**
@@ -2046,9 +2056,12 @@ export const compile = (c: CompileInput): ViewPlan => {
       if (viewFamilies.length === 0) {
         if (!familyPending) {
           const changes = hintChanges(lists, "ask");
+          const quoted = lists("filter.add") ? quotedForm(clause.text) : undefined;
           clarifications.push({
             id: `${key}.family`,
-            prompt: `I'm not sure what to change for “${clause.text}”.${changes ? ` Try asking to ${changes}.` : ""}`,
+            prompt: quoted
+              ? `I'm not sure what to change for “${clause.text}”. To match text, put it in quotes: ${quoted}.`
+              : `I'm not sure what to change for “${clause.text}”.${changes ? ` Try asking to ${changes}.` : ""}`,
             required: true,
           });
         }
@@ -2610,9 +2623,13 @@ export const compile = (c: CompileInput): ViewPlan => {
             predicates.length = 0;
           }
           if (predicates.length === 0 && !clarifications.some((q) => q.id.startsWith(key))) {
+            // Text to match is read only in quotes, so unquoted words after a containing word say how to write them.
+            const quoted = quotedForm(clause.text);
             clarifications.push({
               id: `${key}.value`,
-              prompt: `What should “${clause.text}” filter on? Include a value, such as an amount or a category.`,
+              prompt: quoted
+                ? `What should “${clause.text}” filter on? To match text, put it in quotes: ${quoted}.`
+                : `What should “${clause.text}” filter on? Include a value, such as an amount or a category.`,
               required: true,
             });
           }
