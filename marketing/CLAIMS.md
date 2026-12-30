@@ -23,6 +23,9 @@ An ADR is a decision, not proof that something shipped. Several accepted ADRs ar
 | C-GRIDS | Works with TanStack Table, AG Grid Community 34 to 36, rows in memory, and rows from your own server. | The AG Grid adapter doesn't group, pin, total, count or change density. Enterprise is untested. | CHANGELOG 0.3.0 | "Works with every grid" |
 | C-KEYLESS | Try it with no key: the Mock Provider runs in the browser. | The Mock follows fixed rules. It says nothing about model accuracy. | README, `gridcue/mock` | |
 | C-PROVIDERS | Providers are pluggable. Jev is the first. | Jev is the only real provider that ships. No reference non-Jev provider exists yet. | `gridcue/server`, `build-a-provider.mdx` | "Works with any model" |
+| C-LAYA | GridCue can be run on Laya, locally or on your own servers. | Through the Jev provider's `client` option, because Laya serves Jev's protocol. Untuned Laya is weak on GridCue's questions (Run A, 2026-12-10), so never give a Laya accuracy figure. Laya is Convai Innovations', not TypeSafe's. | `server/jev.ts`, `chore/laya-benchmarks`, owner 2026-12-30 | "Runs great on Laya", "Laya-powered" |
+| C-CONFIDENCE | GridCue uses a provider's answer only above a confidence threshold, asks the User in a middle band, and discards answers below it. The app can set stricter thresholds. | Defaults: 0.85 or above is used, 0.65 to 0.85 asks a Clarification, and below 0.65 is discarded. GridCue abstains if nothing is left. The docs show stricter bands, not looser ones. | `api/create-grid-cue.mdx`, `concepts/providers-and-confidence.mdx` | |
+| C-ROUTE | GridCue can be one part of a larger solution. When part of a request isn't a view change, it says so with a category, such as navigation or a workflow action, so the app can send it somewhere else. | The app does the routing. GridCue only reports the category. | `UnsupportedCategory` in `core/protocol.ts`, `api/protocol.mdx` | "GridCue routes requests to chat" |
 
 ## Measured results
 
@@ -38,6 +41,8 @@ An ADR is a decision, not proof that something shipped. Several accepted ADRs ar
 | Topic | Status |
 | --- | --- |
 | Local Resolver (reading requests with no provider) | ADR 0020. Not in the code. |
+| Clef (Cloudflare's decision models) | Not run with GridCue. On the roadmap (owner, 2026-12-30). Cloudflare says Clef's API is compatible with Jev's. |
+| A version of Laya edited for GridCue | In progress. Say "we're working on it", with no results until the pilot reports them. |
 | Saved views, grid routing, editing a Preview, Rows Shown, recent requests | Accepted ADRs (0034 to 0040). Check the CHANGELOG before mentioning any of them. |
 | An agent submitting a View Plan for the same Preview, apply and undo | `validatePlan` is public and a plan can be marked `"api"`. The Controller accepts only text, so this is an architectural opportunity, not a feature. |
 | Other datasets | The repo has the wealth and ledger fixtures. The shipments dataset in the product brief doesn't exist. |
@@ -46,7 +51,7 @@ An ADR is a decision, not proof that something shipped. Several accepted ADRs ar
 
 - **Adopters, pilots, customers, testimonials or "trusted by".** None are on record.
 - **Affiliation with, or endorsement by, TypeSafe, AG Grid, TanStack or anyone else.** Say "built for TypeSafe's Jev".
-- **Anything about the private codebase used for Host testing.** Don't name, describe or show it.
+- **The private codebase used for Host testing, by name or in technical detail.** Since 2026-12-30 its intent bar may be described, made generic, as one user's application of GridCue adapted to their app. It may be shown in screenshots or recordings the owner supplies, logo included. Never say "an application we built GridCue into", and never give its schemas, code or numbers (owner's review of PR #81).
 - **Vendor speed or cost multipliers.** Attribute any vendor result to the vendor, and leave out the multipliers.
 - **"Deterministic" about the whole system.** Interpretation is probabilistic when a model is used. Compiling, validating, previewing and applying are deterministic.
 - **Competitor gaps without a fresh check.** The product brief's comparison dates from 2026-09-24.

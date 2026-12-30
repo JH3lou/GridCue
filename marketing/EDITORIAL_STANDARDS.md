@@ -61,4 +61,4 @@ A position paper argues. It doesn't prove. Quote briefly and link to the origina
 - [ ] Figures follow VISUAL_IDENTITY.md and work in light, dark and at 360 px.
 - [ ] Images have alt text, or a title and description.
 - [ ] Links work on the live Site.
-- [ ] Nothing shows real data, keys, or the private Host-testing codebase.
+- [ ] Nothing shows real data or keys, names the private Host-testing codebase, or gives its technical details.
