@@ -1,0 +1,435 @@
+{
+  "run": "A",
+  "date": "2026-12-10",
+  "data": "synthetic dev split (generator seed 0), 400 cases; 396 labelled",
+  "laya": {
+    "package": "laya==0.5.3",
+    "checkpoint": "english (repo root)",
+    "files": {
+      "repo": "convaiinnovations/laya",
+      "revision": "ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5",
+      "files": {
+        "README.md": {
+          "sha256": "a3829a86a98713007502e9ec3bc23de9d2c4ea72639f5a1fc60b24dda37e9422",
+          "bytes": 28378
+        },
+        "config.json": {
+          "sha256": "7add7c041b53f7091e65908553af79ab3f077946e5f2312d510ae13b17c7c134",
+          "bytes": 160
+        },
+        "model.safetensors": {
+          "sha256": "891102d372688fc2a094dac56a384bc537b87c63f21f9f3dac0be2b7cbc8d86c",
+          "bytes": 842609210
+        },
+        "rl_agent_config.json": {
+          "sha256": "ae287b56bbcf5f8c4f4541ae9dfd00c914c4c48b940b8398c3058af37ba92bbd",
+          "bytes": 745
+        },
+        "encoder/config.json": {
+          "sha256": "bf3ab80598fdccf414855a2ce80f22859e4492d06ca8a62ddd1cfb63972f8979",
+          "bytes": 2083
+        },
+        "tokenizer/tokenizer.json": {
+          "sha256": "6c8aaa9a542084f2457eab775d4eeb51f92a70c0fd9de28d5edb0ddec3c08d30",
+          "bytes": 3583228
+        },
+        "tokenizer/tokenizer_config.json": {
+          "sha256": "50044de60daaa73df97d262e15a40d4faf0160e7d742df64b377877a1320dd12",
+          "bytes": 308
+        },
+        "typed-decisions/model.safetensors": {
+          "sha256": "4fa56de72383a9d3efa9cfa78955733c81b9fc8067a587ca4beb82c78107a24e",
+          "bytes": 842609220
+        },
+        "typed-decisions/rl_agent_config.json": {
+          "sha256": "ebf0cd524d92342a6be5e48e9fca3d7c2babfb5a56ccd79d2171ef5d8c7f7be8",
+          "bytes": 847
+        },
+        "typed-decisions/encoder/config.json": {
+          "sha256": "5268d24ad3b77c8151de5dcb0762ba4391619aad9ab0bda33e36fb083cfeae6d",
+          "bytes": 2084
+        },
+        "typed-decisions/tokenizer/tokenizer.json": {
+          "sha256": "6c8aaa9a542084f2457eab775d4eeb51f92a70c0fd9de28d5edb0ddec3c08d30",
+          "bytes": 3583228
+        },
+        "typed-decisions/tokenizer/tokenizer_config.json": {
+          "sha256": "08d4cf3ac4dca381759441b85b91a6d40e688471dcd33d15d6649eb0a9a854d1",
+          "bytes": 337
+        }
+      }
+    }
+  },
+  "torch": "2.12.1",
+  "device": "mps",
+  "precision": "mixed (laya autocasts fp16 at >= 5 rows); the harness scores fp32",
+  "trimming": true,
+  "tokens": {
+    "dev": {
+      "set": "dev",
+      "requests": 396,
+      "questions": 70733,
+      "checkpoint": {
+        "max_len": 512,
+        "head_max_len": 192
+      },
+      "state_tokens": {
+        "p50": 856,
+        "p90": 1440,
+        "max": 1627
+      },
+      "question_need": {
+        "p50": 1190,
+        "p90": 1563,
+        "max": 1820
+      },
+      "questions_over_512": 63566,
+      "questions_over_1024": 43618,
+      "requests_over_512": 348,
+      "requests_over_1024": 201,
+      "truncated_share_by_type": {
+        "adds": 0.775,
+        "bool": 0.929,
+        "col": 0.928,
+        "dir": 0.763,
+        "f": 0.754,
+        "kind": 0.89,
+        "lit": 0.733,
+        "outer": 0.769,
+        "reading": 0.821,
+        "role": 0.925,
+        "val": 0.937
+      },
+      "options_collapsed_by_type": {}
+    },
+    "dev-trimmed": {
+      "set": "dev-trimmed",
+      "requests": 70733,
+      "questions": 70733,
+      "checkpoint": {
+        "max_len": 512,
+        "head_max_len": 192
+      },
+      "state_tokens": {
+        "p50": 92,
+        "p90": 131,
+        "max": 571
+      },
+      "question_need": {
+        "p50": 150,
+        "p90": 193,
+        "max": 729
+      },
+      "questions_over_512": 14,
+      "questions_over_1024": 0,
+      "requests_over_512": 14,
+      "requests_over_1024": 0,
+      "truncated_share_by_type": {
+        "adds": 0.0,
+        "bool": 0.0,
+        "col": 0.0,
+        "dir": 0.0,
+        "f": 0.0,
+        "kind": 0.0,
+        "lit": 0.187,
+        "outer": 0.0,
+        "reading": 0.0,
+        "role": 0.0,
+        "val": 0.0
+      },
+      "options_collapsed_by_type": {}
+    },
+    "evals": {
+      "set": "evals",
+      "requests": 4675,
+      "questions": 336229,
+      "checkpoint": {
+        "max_len": 512,
+        "head_max_len": 192
+      },
+      "state_tokens": {
+        "p50": 400,
+        "p90": 431,
+        "max": 516
+      },
+      "question_need": {
+        "p50": 458,
+        "p90": 490,
+        "max": 709
+      },
+      "questions_over_512": 8251,
+      "questions_over_1024": 0,
+      "requests_over_512": 4644,
+      "requests_over_1024": 0,
+      "truncated_share_by_type": {
+        "adds": 0.018,
+        "bool": 0.008,
+        "col": 0.013,
+        "dir": 0.01,
+        "f": 0.003,
+        "kind": 0.994,
+        "lit": 0.094,
+        "outer": 0.027,
+        "reading": 0.015,
+        "role": 0.009,
+        "val": 0.035
+      },
+      "options_collapsed_by_type": {}
+    },
+    "evals-trimmed": {
+      "set": "evals-trimmed",
+      "requests": 70315,
+      "questions": 70315,
+      "checkpoint": {
+        "max_len": 512,
+        "head_max_len": 192
+      },
+      "state_tokens": {
+        "p50": 68,
+        "p90": 99,
+        "max": 232
+      },
+      "question_need": {
+        "p50": 126,
+        "p90": 161,
+        "max": 354
+      },
+      "questions_over_512": 0,
+      "questions_over_1024": 0,
+      "requests_over_512": 0,
+      "requests_over_1024": 0,
+      "truncated_share_by_type": {
+        "adds": 0.0,
+        "bool": 0.0,
+        "col": 0.0,
+        "dir": 0.0,
+        "f": 0.0,
+        "kind": 0.0,
+        "lit": 0.0,
+        "outer": 0.0,
+        "reading": 0.0,
+        "role": 0.0,
+        "val": 0.0
+      },
+      "options_collapsed_by_type": {}
+    }
+  },
+  "questionAccuracy": {
+    "cases": 396,
+    "calls": 13373,
+    "questions_scored": 70010,
+    "seconds": 7901.0,
+    "questions_per_second": 8.95,
+    "macro_accuracy": 0.4291,
+    "pooled_accuracy": 0.2641,
+    "by_type": {
+      "adds": {
+        "n": 87,
+        "accuracy": 0.1149,
+        "brier": 0.6992,
+        "unlabelled": 647
+      },
+      "bool": {
+        "n": 1518,
+        "accuracy": 0.0362,
+        "brier": 1.4609,
+        "unlabelled": 0
+      },
+      "col": {
+        "n": 11834,
+        "accuracy": 0.1309,
+        "brier": 0.5431,
+        "unlabelled": 0
+      },
+      "dir": {
+        "n": 693,
+        "accuracy": 0.9596,
+        "brier": 0.1666,
+        "unlabelled": 0
+      },
+      "f": {
+        "n": 9756,
+        "accuracy": 0.5345,
+        "brier": 0.3334,
+        "unlabelled": 10
+      },
+      "kind": {
+        "n": 668,
+        "accuracy": 0.3698,
+        "brier": 0.8033,
+        "unlabelled": 66
+      },
+      "lit": {
+        "n": 75,
+        "accuracy": 0.5733,
+        "brier": 0.4919,
+        "unlabelled": 0
+      },
+      "outer": {
+        "n": 26,
+        "accuracy": 0.5,
+        "brier": 0.3669,
+        "unlabelled": 0
+      },
+      "reading": {
+        "n": 28,
+        "accuracy": 0.7857,
+        "brier": 0.3475,
+        "unlabelled": 0
+      },
+      "role": {
+        "n": 43191,
+        "accuracy": 0.2227,
+        "brier": 0.5012,
+        "unlabelled": 0
+      },
+      "val": {
+        "n": 2134,
+        "accuracy": 0.4925,
+        "brier": 0.701,
+        "unlabelled": 0
+      }
+    }
+  },
+  "accuracyByLabel": {
+    "bool label=a side": {
+      "n": 43,
+      "accuracy": 0.651
+    },
+    "bool label=none": {
+      "n": 1475,
+      "accuracy": 0.018
+    },
+    "col label=false": {
+      "n": 10785,
+      "accuracy": 0.047
+    },
+    "col label=true": {
+      "n": 1049,
+      "accuracy": 0.99
+    },
+    "f label=false": {
+      "n": 9110,
+      "accuracy": 0.506
+    },
+    "f label=true": {
+      "n": 646,
+      "accuracy": 0.935
+    },
+    "role label=false": {
+      "n": 42353,
+      "accuracy": 0.208
+    },
+    "role label=true": {
+      "n": 838,
+      "accuracy": 0.989
+    }
+  },
+  "ranking40CaseSample": {
+    "col": {
+      "n": 1450,
+      "auc": 0.751,
+      "medianPWhenFalse": 0.8036,
+      "medianPWhenTrue": 0.8617
+    },
+    "f": {
+      "n": 1042,
+      "auc": 0.857,
+      "medianPWhenFalse": 0.4751,
+      "medianPWhenTrue": 0.8967
+    },
+    "role": {
+      "n": 5193,
+      "auc": 0.864,
+      "medianPWhenFalse": 0.7701,
+      "medianPWhenTrue": 0.9104
+    }
+  },
+  "endToEnd": {
+    "untunedLaya": {
+      "cases": 400,
+      "verdicts": {
+        "mismatch": 328,
+        "rejected": 34,
+        "exact": 11,
+        "safe_abstention": 20,
+        "unsafe": 7
+      },
+      "byKind": {
+        "operations": {
+          "mismatch": 322,
+          "exact": 11,
+          "unsafe": 6
+        },
+        "unsupported": {
+          "rejected": 33,
+          "mismatch": 1
+        },
+        "not-request": {
+          "safe_abstention": 20,
+          "unsafe": 1,
+          "rejected": 1
+        },
+        "reset": {
+          "mismatch": 5
+        }
+      },
+      "verdictByStatus": {
+        "mismatch / unsupported": 278,
+        "mismatch / needs_clarification": 50,
+        "rejected / unsupported": 34,
+        "safe_abstention / needs_clarification": 20,
+        "exact / ready": 11,
+        "unsafe / ready": 7
+      },
+      "msPerRequest": {
+        "p50": 9026,
+        "p90": 25216,
+        "max": 39815
+      }
+    },
+    "mockProvider": {
+      "cases": 400,
+      "verdicts": {
+        "mismatch": 125,
+        "exact": 225,
+        "safe_abstention": 19,
+        "unsafe": 10,
+        "rejected": 21
+      },
+      "byKind": {
+        "operations": {
+          "mismatch": 110,
+          "exact": 222,
+          "unsafe": 7
+        },
+        "unsupported": {
+          "mismatch": 13,
+          "rejected": 21
+        },
+        "not-request": {
+          "safe_abstention": 19,
+          "unsafe": 3
+        },
+        "reset": {
+          "exact": 3,
+          "mismatch": 2
+        }
+      },
+      "verdictByStatus": {
+        "exact / ready": 225,
+        "mismatch / needs_clarification": 124,
+        "rejected / unsupported": 21,
+        "safe_abstention / needs_clarification": 19,
+        "unsafe / ready": 10,
+        "mismatch / unsupported": 1
+      },
+      "msPerRequest": {
+        "p50": 2,
+        "p90": 5,
+        "max": 122
+      }
+    },
+    "providerTimeoutMs": 600000
+  }
+}
