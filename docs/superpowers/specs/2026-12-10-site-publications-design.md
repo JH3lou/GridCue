@@ -3,7 +3,7 @@
 Status: draft for the owner's review. Answers are in `docs/planning/brand-and-editorial-grill.md`, rounds 1 and 2.
 
 **Date:** 2026-12-10
-**Scope:** phase 2 of the brand and editorial mandate (`docs/planning/brand-and-editorial-mandate.md`): the two publications, their figures and images, feeds and metadata, the content scripts, two Site copy fixes, and the revised Ideas 001.
+**Scope:** phase 2 of the brand and editorial mandate (`docs/planning/brand-and-editorial-mandate.md`): the two publications, their figures and images, feeds and metadata, the content scripts, two Site copy fixes, a sales fixture, and Ideas 001 with its interactive example.
 **Plan:** written after this spec is approved, at `docs/superpowers/plans/2026-12-10-site-publications.md`.
 
 ## 1. Purpose
@@ -17,7 +17,7 @@ A reader who follows a link to an essay should land on a page that reads well on
 
 Success means:
 
-- Ideas 001 is live at `/ideas/intelligence-without-generation`, with its three figures and its own card;
+- Ideas 001, "Not Every Agentic Experience Needs Generative AI", is live at `/ideas/not-every-agentic-experience-needs-generative-ai`, with its three figures, its interactive example and its own card;
 - every claim in it is in `marketing/CLAIMS.md`, and every outside quote matches its source;
 - `pnpm check` fails on a Site article with a bad tag, an unknown claim ID, a missing figure or a missing card;
 - every new page passes in a real browser, light and dark, at 360, 768 and 1280 px wide.
@@ -36,6 +36,9 @@ Success means:
 | `robots.txt` allows AI training, search and AI answers (`ai-train=yes, search=yes, ai-input=yes`). It is already on `main`, so this spec doesn't touch it. | Round 1, Q9, then the owner's commit `d810f34` (2026-12-04) |
 | One title, one description, a canonical URL and `og:title`, `og:description` and `og:url` on every page come from PR #57's `app/lib/seo.ts`. This spec builds on it. | Draft PR #57 |
 | Ideas 001 may change in any way. Eval numbers appear only where they add to the argument. | Round 1, Q11 and Q12 |
+| Ideas 001 is "Not Every Agentic Experience Needs Generative AI", subtitled "Optimizing the intelligence between user intent and action". Its slug follows the title. | Owner, 2026-12-30 (PR #82) |
+| Public writing never mentions the Mock Provider. Every GridCue result an essay quotes comes from a live provider run, with the provider and version stated. | Owner, 2026-12-30; `CLAIMS.md` |
+| One user's intent bar may be shown, made generic, as an example of GridCue inside a larger application (C-BAR). | Owner's review of #81, 2026-12-30 |
 | No analytics change and no cookies. | Round 2, Q5 |
 | Nothing is posted outside the Site, and nothing is published without the owner's approval. | Mandate §15, §18 |
 
@@ -45,14 +48,15 @@ Success means:
 
 1. Two content collections, one schema, and a fixed tag list.
 2. Pages: the Ideas list, an essay, the Blog list, a post, and a page per tag in use. Ideas and Blog in the navigation.
-3. Three MDX components for essays: `<Figure>`, `<Request>` and `<PreviewLines>`.
-4. Ideas 001's three figures.
+3. Four MDX components for essays: `<Figure>`, `<Request>`, `<PreviewLines>` and `<IntentBarDemo>`.
+4. Ideas 001's three figures and its interactive example (6.3, 6.5).
 5. Article metadata on top of PR #57's `seo.ts`: each article's own card as `og:image`, article tags and JSON-LD.
 6. RSS feeds for Ideas and the Blog. Both publications listed in `llms.txt`.
 7. A card per article, rendered to PNG by `pnpm assets:render` and committed.
 8. `pnpm content:new`, `content:check` and `content:promote`. `content:check` joins `pnpm check`.
 9. One home page sentence that claims more than the evidence (section 10).
-10. The revised Ideas 001, published once the owner approves its text.
+10. Ideas 001, published once the owner approves its text and the live Jev runs replace its placeholders (section 11).
+11. A synthetic sales fixture, `fixtures/sales/`, next to the wealth and ledger fixtures, so a reader can rerun every request the essay quotes.
 
 ### Out
 
@@ -113,7 +117,7 @@ A tag gets a page only when a published article uses it, so no page lists nothin
 
 ### 4.4 Reading time
 
-Computed at build from the article's words at 230 a minute, rounded up, at least 1. Code blocks, JSX attributes and the Sources section count. Front matter doesn't. Ideas 001 comes to 9 minutes.
+Computed at build from the article's words at 230 a minute, rounded up, at least 1. Code blocks, JSX attributes and the Sources section count. Front matter doesn't. Ideas 001's first draft comes to 12 minutes.
 
 ## 5. Pages
 
@@ -196,18 +200,38 @@ Orange measures 3.43:1 on the light ground and 5.77:1 on the dark one. Orange is
 
 | ID | Shows | Caption |
 | --- | --- | --- |
-| `two-approaches` | Two rows. **Generate:** request, model (orange dashed) "writes text or JSON", parse (code), check (double rule), application. **Decide:** request plus the app's declared choices, model (orange dashed) "picks one, with a probability", typed decision, code builds the plan, check, application. A one-line key under this first figure names the five cues. | "Two ways to get a decision from a model. Both still need the application to check the result. They differ in what the model is asked to produce." |
-| `intent-to-action` | The opening request, then interpretation (orange dashed) listing its questions, then four typed decisions matching the Preview lines exactly, a double rule "checked against the app's columns and permissions", the Preview, the person approving, apply (code), and the grid (grid fill). An undo arrow runs from the grid back to the view before. | "The model resolves what the request means. Code builds the plan, checks it against what the application allows, and shows it before anything changes." |
-| `one-capability-layer` | A person (controls and plain language) and an agent (a typed plan). The person's words pass through interpretation (orange dashed). The agent's plan doesn't. Both cross the same double rule "same rules", reach one box "preview, apply, undo", and end at application state. The figure shows an architecture. It doesn't say GridCue ships the agent path, and the essay's text says it doesn't. | "People and agents reach the application through one set of declared capabilities, with one set of rules and one way to review and undo." |
+| `four-requests` | The four requests from the essay's table entering one input field. A decision box marked as probabilistic (orange dashed) chooses among a view, an investigation, a calculation, a conversation and "not sure". Each leads to its destination: deterministic code and the grid (grid fill), a generative model reading the deal notes (orange dashed), code computing with stated assumptions (solid ink), and a person. "Not sure" loops back to the person as a choice. | "Four requests enter one input field. A decision with a known set of answers sends each to the part of the application built for it." |
+| `defining-slipped` | Two deals with their old and new close dates: one moves a week inside the quarter, the other moves a day across the quarter boundary. The app's definition of Forecast change (solid ink) marks only the second as "Slipped into next quarter". The request's two conditions then cross the validation boundary (double rule) into the preview lines, which match the essay's preview exactly. | "Two deals move their close dates. The application's definition of Forecast change decides which one slipped, and the preview follows from that definition." |
+| `explicit-assumptions` | The forecast question at the top. Below it, the readings of "half" as choices: by count or by value, which half, full or discounted value, which quarter. The person's chosen reading is marked, and code (solid ink) produces the number. Each assumption is printed beside the result. Any value shown is labelled as fictional. | "The forecast question, with each assumption the person chose shown beside the number it produced." |
 
-They are drawn by hand, or in Vector Craft and then cleaned by hand. The plan's first step is a throwaway HTML page with the three figures, for the owner to look at in light and dark before any Site code (section 13).
+They are drawn by hand, or in Vector Craft and then cleaned by hand. If the interactive example (6.5) shows the routing clearly enough, `four-requests` can be dropped. That is decided after the prototype. The plan's first step is a throwaway HTML page with the three figures and the interactive example, for the owner to look at in light and dark before any Site code (section 13).
 
 ### 6.4 `<Request>` and `<PreviewLines>`
 
 - **`<Request>`** shows a typed request the way the command bar would: a 13 px "Request" label above a box with the text in the mono stack.
 - **`<PreviewLines lines note />`** shows a Preview as GridCue writes it: a 13 px "Preview" label, the lines in order, and the note.
 
-Neither has buttons. They are records of a run, not controls that look clickable and do nothing. Any request an essay shows as working must have been run, with the provider, version and date stated in the essay (as `EDITORIAL_STANDARDS.md` requires). `content:check` can't verify that, so it stays on the review checklist.
+Neither has buttons. They are records of a run, not controls that look clickable and do nothing. Any request an essay shows as working must come from a live provider run, with the provider, version and date stated in the essay (as `EDITORIAL_STANDARDS.md` requires). `content:check` can't verify that, so it stays on the review checklist.
+
+### 6.5 `<IntentBarDemo>`
+
+A small interactive example of one input field that sends each request to a different experience, for Ideas 001's routing section. It is a simplified, representative interface, not the user's real bar and not GridCue's `<GridCueBar />`.
+
+- **Requests.** Six example chips:
+  - the essay's four requests;
+  - "Show me the big deals";
+  - one phrase the router isn't sure about.
+
+  The reader can also type. Typed text is matched by simple keyword rules written for the demo, and anything they don't match gets the "not sure" response.
+- **Responses.** Each response shows the experience the request went to, in a panel below the input:
+  - a static preview (the essay's preview lines);
+  - a short investigation with the two fictional notes cited;
+  - a calculation with its assumptions;
+  - a draft message to Maya, marked as not sent;
+  - a question asking for an amount;
+  - for the unclear phrase, a choice between the two likeliest experiences.
+- **Honesty.** It is scripted. It runs no model, makes no network request, and holds only fictional deals. A label inside the frame says so in plain words. It shows no confidence numbers, because a simulation has none to show.
+- **Code.** A Site component with no new dependency. It lives with the essay components, not in the registry or the package. Like other effects, it never enters a package (ADR 0003).
 
 ## 7. UI design pass
 
@@ -225,6 +249,7 @@ Done with `emil-design-eng`, `better-ui` and `principle-experience-first`. The S
 | No feed | `/ideas/rss.xml` and `/blog/rss.xml`, linked from every page's head | Readers follow essays through feeds |
 | Tags only as words in a list | Chips on the article and in lists, each a link to its tag page | The owner asked for chips |
 | Figures: none | `<Figure>` with wide and narrow SVGs, themed for light and dark | Diagrams must stay legible at 360 px |
+| Routing explained only in prose | `<IntentBarDemo>`, a scripted example the reader can try | The owner asked for an interactive view of one input field with several destinations |
 | Home: "Anything ambiguous becomes a question, never a guess." | "When a request is ambiguous, GridCue is built to ask rather than guess." | C-ASK: not every ambiguity is caught |
 | Two nav links to product pages, then Changelog | Demo, Docs, Ideas, Blog, Changelog | The publications are findable from every page |
 
@@ -271,7 +296,7 @@ The whole-entry link is the title's `::after` stretched over the entry. The chip
 
 ### 7.4 Motion
 
-Reading pages don't animate. The only transitions are colour and underline changes at 150 ms, and the chips' press. Nothing staggers in, nothing moves on scroll, and figures are still. The theme switch already suppresses transitions for a frame (`root.tsx`).
+Reading pages don't animate. The only transitions are colour and underline changes at 150 ms, the chips' press, and the interactive example's response panel (7.6). Nothing staggers in, nothing moves on scroll, and figures are still. The theme switch already suppresses transitions for a frame (`root.tsx`).
 
 ### 7.5 Experience first
 
@@ -279,6 +304,22 @@ Reading pages don't animate. The only transitions are colour and underline chang
 - **Fewer, finished pieces.** Cut from this phase: per-article Markdown endpoints, search in the publications, pagination, related posts and a table of contents. Each can come back when a reader needs it.
 - **The next writer is a user too.** The three scripts and their error messages are how agents and the owner will meet this system. Every failure names the file, the field and the fix.
 - **Prototype first.** The figures and the essay layout are shown to the owner as a throwaway HTML page before Site code is written.
+
+### 7.6 `<IntentBarDemo>` values
+
+| Element | Values |
+| --- | --- |
+| Frame | `--card` background, `--shadow-raised`, 14 px radius, 16 px padding, full text-column width (680 px), 48 px above and below |
+| Label | "Simulation: scripted, no model runs and nothing is sent." 13 px, `--muted-foreground`, 12 px above the input |
+| Input | 44 px tall, 1 px `--input` border, 10 px radius, 12 px by 14 px padding, 16 px Inter; Enter submits; visible focus ring as the Site's inputs |
+| Example chips | below the input, 12 px gap, 8 px between chips, wrapping on narrow screens; 14 px weight 500, 32 px tall, 12 px side padding, full radius, 1 px `--border`; `.press` on press; the selected chip uses the current-chip style from 7.3 |
+| Response panel | 16 px below the chips, `min-height: 200px` so the frame doesn't jump between responses; a 13 px `--muted-foreground` line naming the experience ("A filtered view", "An investigation", "A calculation", "A conversation", "A question", "Which did you mean?"), then the response at 16 px, `line-height: 1.6` |
+| Choice buttons, for "not sure" | as the example chips, inside the panel |
+| Motion | a new response fades in with `opacity` 0 to 1 and `translate` 0 4px to 0 over 180 ms on `--ease-out`; the old one leaves with `opacity` only over `--duration-exit` (150 ms). With reduced motion, only the opacity changes. |
+| Accessibility | chips and choices are buttons; the response panel is `aria-live="polite"`; the label is the frame's accessible description; every state is reachable by keyboard alone |
+| Narrow screens | at 360 px the chips wrap to as many rows as they need, and the panel's text wraps inside the 16 px padding |
+
+The input sits 16 px inside the frame, so the concentric-radius rule doesn't apply. Both radii come from the Site's tokens (10 px and 14 px).
 
 ## 8. Metadata, feeds and discovery
 
@@ -355,41 +396,50 @@ The two PR #57 rows apply in #57 if it is still open when this work starts, and 
 
 ## 11. Ideas 001
 
-The revision is `marketing/content/drafts/ideas-001-intelligence-without-generation.mdx`. The owner's draft stays unchanged beside it. About 1,950 words, 9 minutes.
+**Not Every Agentic Experience Needs Generative AI**, subtitled *Optimizing the intelligence between user intent and action*, at `/ideas/not-every-agentic-experience-needs-generative-ai`.
 
-### 11.1 What changed and why
+- **Draft:** `marketing/content/drafts/ideas-001-not-every-agentic-experience-needs-generative-ai.mdx`, about 2,700 words.
+- **Outline and review history:** PR #82, which combined two candidate outlines (#79 and #81) after the owner's reviews.
+- **Earlier drafts:** the owner's draft and the first revision stay in `marketing/content/drafts/` as history. They aren't published.
 
-| # | Change | Why |
-| --- | --- | --- |
-| 1 | The opening shows the Preview, verbatim from a run, before anything applies. The request is the README's wording. | GridCue never applies without a Preview (C-PREVIEW). The draft's wording ("Show me … in a single position … put the largest concentrations first") gets two questions with the Mock Provider. The README's wording previews in one step. Run on 2026-12-10, 0.3.0, Mock Provider, wealth data. |
-| 2 | "The software simply understood" is gone. So are "Absolutely." and "Not necessarily." | VOICE.md's anti-slop pass: drama fragments, and an overclaim |
-| 3 | "The industry is beginning to recognize" became the named sources | Unsourced appeal to a crowd |
-| 4 | The SLM paper: "researchers at NVIDIA argue …", quoted, called a position paper. Georgia Tech is dropped. | The source table says "argues". The Georgia Tech affiliation wasn't verified. |
-| 5 | GLiNER is quoted. "Competitive with substantially larger models" and "introduced in 2023" are gone. | Quote the source directly. The 2023 date wasn't checked. |
-| 6 | TypeSafe: "System One models" is TypeSafe's term; "unstructured state in", "typed probabilistic decisions out"; developers define the possible outputs; "calibrated probabilities" is TypeSafe's description. Jev is never called an LLM. | The source table's two corrections, and TypeSafe's own wording |
-| 7 | "It is a fundamentally different interaction" is gone | Overclaim |
-| 8 | Horvitz is quoted, and Amershi et al.'s G9 and G10 are named | Accurate to the sources |
-| 9 | The data boundary uses C-ROWS's wording: no rows; the request, exposed columns and values, and a summary of the view | "Does not require sending the underlying dataset" was true but incomplete |
-| 10 | A new paragraph shows the uncertainty point with a real run: changing only the last clause gets one question back, quoted verbatim | Shows C-ASK at work without claiming it catches everything. The Mock's limits are stated in the note at the end. |
-| 11 | The agent section says what exists (public plan validation, a plan marked as coming from an API) and what doesn't (the path to the same Preview, apply and undo) | `CLAIMS.md`, "Not built". An architectural opportunity, not a feature. |
-| 12 | The three figure briefs became the figures in 6.3, placed where the text needs them | |
-| 13 | "Intelligence as infrastructure" is shorter and doesn't restate the introduction. The owner's last line is kept. | Anti-slop: a conclusion that repeats the opening |
-| 14 | A Sources section, and a note on how the opening was run | EDITORIAL_STANDARDS.md |
-| 15 | No eval figures | Round 1, Q12. A number wouldn't add to this argument. |
-| 16 | The title, subtitle and thesis are unchanged. Tags: `agentic-ux`, `model-architecture`, `hci`. | |
+### 11.1 What the essay argues
 
-### 11.2 To verify before it's promoted
+A person should be able to make four kinds of request from one input field without choosing a tool first:
 
-- Author first names in the Sources section (Peter Belcak, Urchade Zaratiana, Saleema Amershi, Erik Schluntz and Barry Zhang), against each paper's page.
-- Eric Horvitz at Microsoft Research in 1999.
-- Every quote, character for character, against its source.
+- a filtered view;
+- an investigation grounded in evidence;
+- a calculation with explicit assumptions;
+- a conversation with a colleague.
+
+Software can offer that by treating "which kind of request is this?" as a decision with known answers, and handing each request to the part built for it:
+
+- deterministic code;
+- classification and extraction;
+- a generative model;
+- a person.
+
+The economics of decision and extraction models explain why this is practical. Each published figure is stated within the setting it was measured in.
+
+### 11.2 Before it's promoted
+
+- **Live Jev runs replace every `PLACEHOLDER (Jev run)` in the draft.** That covers the opening preview, the "rep by rep" response, the "big deals" question, and GridCue's answers to the three requests that aren't view changes. The runs use the sales fixture (scope item 11), and the essay states the provider, version and date. Where Jev behaves differently, the text changes to match. Each live run needs the owner's go.
+- **The owner's GridCue measurements replace `[latency]` and the measurements paragraph.**
+- **Every source is checked against its primary page.** The sources are:
+  - the AG News preprint;
+  - Artificial Analysis's Decision Index;
+  - Thinking Machines;
+  - the classifier and GPT-3.5 study;
+  - the TypeSafe, Laya and Clef pages;
+  - Home Assistant.
+- **The essay names no Mock Provider, no pilot result and no PR.** The intent bar appears only as C-BAR allows.
 
 ## 12. Surfaces
 
 | Surface | Applies? |
 | --- | --- |
 | Package entry points | No. Nothing in `packages/` changes. |
-| Both UIs | No. The registry isn't touched. `<PreviewLines>` is a static record, not the registry's Preview panel. |
+| Both UIs | No. The registry isn't touched. `<PreviewLines>` is a static record, not the registry's Preview panel, and `<IntentBarDemo>` is a scripted Site component, not `<GridCueBar />`. |
+| Fixtures | Yes: a new synthetic sales fixture, `fixtures/sales/`, with synthetic rows only |
 | Frameworks and tables | No |
 | The Site | Yes: new pages, `seo.ts` and the root's `og:image`, the navigation, one home page sentence |
 | Agent skill | No pages it links to move. `pnpm check:skills` runs anyway. |
@@ -400,13 +450,22 @@ No ADR. Nothing here is hard to reverse, and none of AGENTS.md's ADR triggers ap
 
 ## 13. Testing and acceptance
 
-**Unit tests (Vitest):** the schema, with one failing case per rule; reading time; each `content:check` rule on fixture drafts; `content:promote` refusing an unapproved draft; feed XML against a fixture article; the `var()` replacement in the render script.
+**Unit tests (Vitest):**
+
+- the schema, with one failing case per rule;
+- reading time;
+- each `content:check` rule on fixture drafts;
+- `content:promote` refusing an unapproved draft;
+- feed XML against a fixture article;
+- the `var()` replacement in the render script;
+- the interactive example's keyword rules, including that unmatched text gets "not sure".
 
 **Build:** `pnpm build:site` with Ideas 001 in place. `postbuild.mjs` finds every link and every card.
 
 **Browser, with Playwright, light and dark, at 360, 768 and 1280 px:** the Ideas list, the essay, a tag page, the empty Blog, and the 404 for `/ideas/nope`. Check:
 
 - the narrow figure shows below 720 px and the wide one above;
+- the interactive example works by keyboard alone, announces each response, keeps its height between responses, and drops the movement under reduced motion;
 - the caption follows its figure;
 - chips are keyboard reachable with a visible focus ring;
 - clicking a chip opens the tag, and clicking elsewhere in an entry opens the article;
@@ -417,8 +476,8 @@ No ADR. Nothing here is hard to reverse, and none of AGENTS.md's ADR triggers ap
 
 **Order of work, for the plan:**
 
-1. A throwaway HTML prototype of the essay page with the three figures, for the owner.
-2. The schema, the collections, the routes and the components, with Ideas 001 as content.
+1. A throwaway HTML prototype of the essay page with the three figures and the interactive example, for the owner.
+2. The schema, the collections, the routes and the components, with Ideas 001 as content and the sales fixture.
 3. Metadata, feeds, cards and the build checks.
 4. The three content scripts and `assets:render`.
 5. The home page sentence.
@@ -436,3 +495,5 @@ Splitting this into PRs is for the plan. Step 5 is a separate concern and gets i
 | A container query on the figure misbehaves in an older Safari | Switch on a media query at 768 px instead |
 | Readers never use the feeds | Keep them. They cost almost nothing, and agents read them too. |
 | Ideas 001's figures don't read clearly at 360 px after the prototype | Redraw the narrow versions with fewer elements before writing Site code |
+| Readers take the interactive example for a real product feature | Strengthen the label, or drop the typing and keep only the chips |
+| Jev's live runs don't reproduce the placeholders | The essay's text follows the runs. The runs are not repeated until they agree. |
