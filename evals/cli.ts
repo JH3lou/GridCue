@@ -725,6 +725,14 @@ const queryWithout = await run(
 // a new filter replaces the one in place, ADR 0017, so it asks "This grid can't clear filters."): 22 exact, 55 asked as
 // labelled, 23 safe misses. Its safe misses are reported, not failed; a wrong view fails.
 const queryWithoutHeldOut = await run(new URL("./cases-query-without-heldout.jsonl", import.meta.url), "cases-query-without-heldout.jsonl");
+// ADR 0041's held-out set, written from the ADR before its code (2026-12-30), each case with a scripted provider answer:
+// a family the provider scores below `clarify`, with a change-type answer. 13 are the rules' own readings (every change
+// rule 1 can take, a hide of a word no column is called, the q1-06 shape, and an amount by its column), and 13 are
+// negatives (a change type under 0.9, one the words don't say or that disagrees with them, negation, a group or hide
+// word inside a name or quotes, a filter, a clear, an amount with no comparison word, by a column that can't filter on
+// it, beside another change, or with another word between). Before the code: 2 exact, 11 asked as labelled, 13 safe
+// misses (each of the readings), no wrong view, of 26. Its safe misses are reported, not failed; a wrong view fails.
+const saidAndSureHeldOut = await run(new URL("./cases-said-and-sure-heldout.jsonl", import.meta.url), "cases-said-and-sure-heldout.jsonl");
 
 // Applying a view the user did not ask for is release-blocking with any provider.
 // With the Mock Provider every core case must match exactly, because its answers are deterministic.
@@ -793,6 +801,7 @@ const all = [
   hideColumnWhere,
   queryWithout,
   queryWithoutHeldOut,
+  saidAndSureHeldOut,
 ];
 const mockMustMatch = [
   core,
