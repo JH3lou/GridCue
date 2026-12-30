@@ -14,3 +14,7 @@ next-env.d.ts
 examples/next/AGENTS.md
 examples/next/CLAUDE.md
 .playwright-mcp/
+
+# Laya tuning pilot: no weights or generated data inside the repo
+tuning/laya/.venv/
+tuning/laya/out/
