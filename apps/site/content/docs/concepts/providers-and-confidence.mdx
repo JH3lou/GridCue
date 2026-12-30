@@ -79,7 +79,7 @@ Each dropped family is recorded in the plan's evidence, so the audit trail says 
 With the `"fan-out"` strategy, Jev also answers, for every part:
 
 - which change each column is for, so "Show accounts over $1M sorted by gain" can filter and sort;
-- which kind of change the part mainly asks for;
+- which kind of change the part mainly asks for, or none: "border was a topic at lunch" names a value and asks for nothing, so GridCue asks what to change instead of filtering (ADR 0041);
 - whether a sort or grouping adds a level ("also group by advisor") instead of replacing it;
 - for wording such as "within" or "for each", which column is the outer level.
 
@@ -101,7 +101,7 @@ See [Describe your domain](/docs/get-started/describe-your-domain) for the decla
 | Import | `createMockProvider` from `gridcue/mock` | `createJevProvider` from `gridcue/server` |
 | Runs | In the browser or on a server | On your server only, behind the Server Handler |
 | Needs | Nothing | A TypeSafe account and `JEV_API_KEY` |
-| Understands | Your labels, aliases and values, plus fixed keywords such as "sort", "group", "hide" | Looser wording: "who manages the account", "biggest first", nesting and "also" |
+| Understands | Your labels, aliases and values, plus fixed keywords such as "sort", "group", "hide" | Looser wording: "who manages the account", "biggest first", nesting and "also", and asides that ask for nothing |
 | Use for | First runs, tests, demos, evals without a key | Real Users |
 
 The Mock reads names with the same Mention matcher as the core, and answers with fixed confidences. Its `defaultColumnForKind` option says which column a bare amount or percentage means.

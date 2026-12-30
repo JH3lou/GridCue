@@ -160,6 +160,23 @@ describe("createJevProvider", () => {
     expect(Object.keys(seen.questions ?? {})).not.toContain("c0_multi");
   });
 
+  it("passes on a no-change kind with its probability (ADR 0041)", async () => {
+    const provider = createJevProvider({
+      client: fakeClient((k) =>
+        k === "c0_kind"
+          ? { choice: "none", probabilities: { none: 0.92, filter: 0.05 } }
+          : isChoice(k)
+            ? { choice: "none", probabilities: { none: 1 } }
+            : { noul: 0.05 },
+      ),
+    });
+    const [clause] = (await provider.resolve(request)).clauses;
+    expect(clause?.kind).toEqual({ id: "none", confidence: 0.92 });
+    // The other choices' "none" still means no pick.
+    expect(clause?.direction).toBeUndefined();
+    expect(clause?.values).toEqual([]);
+  });
+
   it("asks which column is outer only when the part has reversal wording and names two columns", async () => {
     const keysFor = async (text: string) => {
       const input = normalize(text);

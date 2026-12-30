@@ -339,7 +339,7 @@ Two optional fields were added within 0.1 (ADR 0013). Providers that ignore them
 The fan-out (ADR 0014) adds four more optional `ClauseResolution` fields:
 
 - `roles`: `{ columnId, family, confidence }[]`, one per column and change type.
-- `kind`: `{ id, confidence }`, the main change type.
+- `kind`: `{ id, confidence }`, the main change type: one of the families, or `"none"` when the part asks for no change to the view (ADR 0041). At or above 0.6, a `"none"` keeps a part that only names a value from being read as a filter. Any other `id` is malformed.
 - `adds`: a probability that a sort or grouping adds a level to the current view's.
 - `outer`: `{ outerId, innerId, confidence }[]`, for parts with reversal wording.
 

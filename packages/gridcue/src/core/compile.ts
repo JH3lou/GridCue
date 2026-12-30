@@ -278,7 +278,10 @@ export const MENTION_FLOOR = 0.4;
 export const FAN_OUT = {
   /** A role Noul at or above this binds a column to a sort, group, show, or hide. */
   role: 0.7,
-  /** The change-type Choice's top probability at or above this decides between column families. */
+  /**
+   * The change-type Choice's top probability at or above this decides between column families. A "none" at or above it
+   * keeps a part that only names a value from filtering (ADR 0041).
+   */
   kind: 0.6,
   /** The add-a-level Noul at or above this appends to the current view's sort or grouping. */
   adds: 0.7,
@@ -1941,8 +1944,14 @@ export const compile = (c: CompileInput): ViewPlan => {
           readNames,
         )
       ) {
-        accepted.push({ id: "filter", confidence: 1 });
-        evidence.push({ key: `${key}.only-reading`, selectedId: "filter", confidence: 1, source: "deterministic" });
+        // Unless the provider is sure the part asks for no change at all (ADR 0041): "border was a topic at lunch"
+        // names a value and asks for nothing, so it asks what to change, as any other part with no change does.
+        if (res.kind?.id === "none" && res.kind.confidence >= FAN_OUT.kind) {
+          evidence.push({ key: `${key}.kind`, selectedId: "none", confidence: res.kind.confidence, source: "provider" });
+        } else {
+          accepted.push({ id: "filter", confidence: 1 });
+          evidence.push({ key: `${key}.only-reading`, selectedId: "filter", confidence: 1, source: "deterministic" });
+        }
       }
       // The User chose "Group by Household" for an ambiguous noun: this part groups by that column only.
       // The User chose "Group by Household": that column is grouped, and the part's other changes stay (review fix).

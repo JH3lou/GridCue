@@ -488,6 +488,10 @@ const providerPicksHeldOut = await run(
   new URL("./cases-provider-picks-heldout.jsonl", import.meta.url),
   "cases-provider-picks-heldout.jsonl",
 );
+// Asides that name only a value and ask for nothing (ADR 0041), on the wealth and ledger fixtures, each with Jev's
+// "no change" answer scripted, beside requests that name a value and must still filter. Labelled before the fix
+// (2026-12-30). Before it: 7 exact, 8 wrong views, of 15. After it: 7 exact, 8 asked as labelled. Each case must match.
+const valueAsides = await run(new URL("./cases-value-asides.jsonl", import.meta.url), "cases-value-asides.jsonl");
 // House Terms (named filters spec, 5.3): each case says `"terms": true` and runs on its schema with the declared terms
 // (evals/house-terms.ts), labelled before the code (2026-11-14). Before the code, 1 showed a wrong view ("show large
 // taxable accounts" filtered Taxable alone). With the Mock Provider now: 23 exact, 12 asked as labelled, 6 safe misses,
@@ -754,6 +758,7 @@ const all = [
   textFormsHeldOut3,
   notRequestsHeldOut,
   providerPicksHeldOut,
+  valueAsides,
   houseTerms,
   houseTermsHeldOut,
   houseTermsNotRequestsHeldOut,
@@ -805,6 +810,7 @@ const mockMustMatch = [
   providerPicks,
   notRequestsHeldOut,
   providerPicksHeldOut,
+  valueAsides,
   viewWords,
   totalFunctions,
   atOrAbove,

@@ -56,7 +56,7 @@ Every `confidence` is a probability from 0 to 1. A `Pick` is `{ id, confidence }
 | --- | --- | --- |
 | `direction` | `Pick` | `"asc"` or `"desc"` |
 | `roles` | `{ columnId, family, confidence }[]` | Does the part ask for this change to this column? Lets one part carry several changes |
-| `kind` | `Pick` | The change type the part mainly asks for |
+| `kind` | `Pick` | The change type the part mainly asks for: one of the families in `candidates.families`, or `"none"` when it asks for no change ("border was a topic at lunch"). At 0.6 or above, `"none"` keeps a part that only names a value from becoming a filter. Any other `id` is malformed |
 | `adds` | `number` | Probability that a sort or grouping adds a level rather than replacing the current one |
 | `outer` | `{ outerId, innerId, confidence }[]` | For "A within B" wording: is `outerId` the outer grouping or primary sort? |
 | `readings` | `{ columnId, reading, confidence }[]` | For an ambiguous noun: `"column"`, `"records"`, or `"rows"` |

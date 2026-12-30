@@ -415,7 +415,7 @@ The optional fields below come from the fan-out and chassis signals. A provider 
 | Name | Type | Description |
 | --- | --- | --- |
 | `roles` | `Array<{ columnId, family, confidence }>` | Per column and column family: does the Clause ask for that change to that column? |
-| `kind` | `Pick` | The kind of change the Clause mainly asks for, as a relative pick over the families. |
+| `kind` | `Pick` | The kind of change the Clause mainly asks for, as a relative pick over the families, or `"none"` when it asks for no change to the view. A `"none"` at 0.6 or above keeps a Clause that only names a value ("border was a topic at lunch") from being read as a filter; it asks instead. Any other `id` is `PROVIDER_MALFORMED`. |
 | `adds` | `number` | Probability that a sort or grouping adds a level to the current view's, rather than replacing it. |
 | `outer` | `Array<{ outerId, innerId, confidence }>` | For reversal wording ("advisor within custodian"): is `outerId` the outer grouping or primary sort? |
 | `readings` | `Array<{ columnId, reading, confidence }>` | What an ambiguous row or entity noun refers to: the column's values (`column`), the other records (`records`), or this grid's rows (`rows`). |

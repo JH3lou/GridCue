@@ -105,6 +105,9 @@ export type ResolutionRequest = z.infer<typeof ResolutionRequest>;
 export const Pick = z.object({ id: z.string(), confidence: z.number().min(0).max(1) });
 export type Pick = z.infer<typeof Pick>;
 
+/** What a change-type pick can name: a family, or "none" for no change to the view (ADR 0041). */
+const KIND_IDS: ReadonlySet<string> = new Set([...VIEW_FAMILIES, ...UNSUPPORTED_FAMILIES, "none"]);
+
 export const ClauseResolution = z.object({
   clauseIndex: z.number().int().nonnegative(),
   families: z.array(Pick),
@@ -117,8 +120,11 @@ export const ClauseResolution = z.object({
   unmatchedTerms: z.array(z.string()),
   /** Per column and column family: does the Clause ask for that change to that column? Optional (fan-out spec). */
   roles: z.array(z.object({ columnId: z.string(), family: z.string(), confidence: z.number().min(0).max(1) })).optional(),
-  /** The kind of change the Clause mainly asks for, as a relative pick over the families. Optional. */
-  kind: Pick.optional(),
+  /**
+   * The kind of change the Clause mainly asks for, as a relative pick over the families, or "none" when it asks for no
+   * change to the view (ADR 0041). Optional.
+   */
+  kind: Pick.refine((p) => KIND_IDS.has(p.id), { message: "Unknown kind." }).optional(),
   /** Probability that a sort or grouping adds a level to the current view's, rather than replacing it. Optional. */
   adds: z.number().min(0).max(1).optional(),
   /** For reversal wording ("advisor within custodian"): is `outerId` the outer grouping or primary sort? Optional. */
