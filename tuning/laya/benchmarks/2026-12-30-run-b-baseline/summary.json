@@ -1,0 +1,254 @@
+{
+  "run": "B",
+  "date": "2026-12-30",
+  "precision": "fp32",
+  "device": "mps",
+  "batchSize": 16,
+  "trim": true,
+  "weightsHash": "7f2db0d00771495cd191e0d0148f707171a8ed8a8032775770ac0c485d4a72ee",
+  "splits": {
+    "practice": {
+      "seed": 0,
+      "cases": 2000
+    },
+    "dev": {
+      "seed": 0,
+      "cases": 400,
+      "repeatsOfPracticeDropped": 35
+    },
+    "reserved": {
+      "seed": "sealed (sha256 only, in the grill log)",
+      "cases": 60
+    }
+  },
+  "oracle": {
+    "split": "dev seed 0, 400 cases",
+    "verdicts": {
+      "operations": {
+        "exact": 339
+      },
+      "reset": {
+        "exact": 5
+      },
+      "unsupported": {
+        "rejected": 34
+      },
+      "not-request": {
+        "safe_abstention": 22
+      }
+    },
+    "exactShareOfReady": 1,
+    "unsafe": 0,
+    "misses": 0,
+    "unlabelled": {
+      "f": {
+        "asked": 9766,
+        "unlabelled": 10,
+        "reasons": {
+          "only-overlap": 10
+        }
+      },
+      "col": {
+        "asked": 11834,
+        "unlabelled": 0,
+        "reasons": {}
+      },
+      "val": {
+        "asked": 2134,
+        "unlabelled": 0,
+        "reasons": {}
+      },
+      "is": {
+        "asked": 0,
+        "unlabelled": 0,
+        "reasons": {}
+      },
+      "bool": {
+        "asked": 1518,
+        "unlabelled": 0,
+        "reasons": {}
+      },
+      "role": {
+        "asked": 43191,
+        "unlabelled": 0,
+        "reasons": {}
+      },
+      "kind": {
+        "asked": 734,
+        "unlabelled": 66,
+        "reasons": {
+          "no-option": 66
+        }
+      },
+      "adds": {
+        "asked": 734,
+        "unlabelled": 647,
+        "reasons": {
+          "premise-false": 647
+        }
+      },
+      "reading": {
+        "asked": 28,
+        "unlabelled": 0,
+        "reasons": {}
+      },
+      "outer": {
+        "asked": 26,
+        "unlabelled": 0,
+        "reasons": {}
+      },
+      "lit": {
+        "asked": 75,
+        "unlabelled": 0,
+        "reasons": {}
+      },
+      "dir": {
+        "asked": 693,
+        "unlabelled": 0,
+        "reasons": {}
+      }
+    }
+  },
+  "baseline": {
+    "dev": {
+      "runsMatch": true,
+      "seconds": [5237.3, 5669.8],
+      "cases": 400,
+      "unsentCases": 4,
+      "questions": 70733,
+      "scored": 70010,
+      "macro": 0.429026,
+      "pooled": 0.263919,
+      "brier": 0.960014,
+      "ece": 0.494294,
+      "failed": 0,
+      "missingTypes": [],
+      "perType": {
+        "adds": {
+          "accuracy": 0.114943,
+          "scored": 87
+        },
+        "bool": {
+          "accuracy": 0.036232,
+          "scored": 1518
+        },
+        "col": {
+          "accuracy": 0.13081,
+          "scored": 11834
+        },
+        "dir": {
+          "accuracy": 0.959596,
+          "scored": 693
+        },
+        "f": {
+          "accuracy": 0.534338,
+          "scored": 9756
+        },
+        "kind": {
+          "accuracy": 0.36976,
+          "scored": 668
+        },
+        "lit": {
+          "accuracy": 0.573333,
+          "scored": 75
+        },
+        "outer": {
+          "accuracy": 0.5,
+          "scored": 26
+        },
+        "reading": {
+          "accuracy": 0.785714,
+          "scored": 28
+        },
+        "role": {
+          "accuracy": 0.222523,
+          "scored": 43191
+        },
+        "val": {
+          "accuracy": 0.492034,
+          "scored": 2134
+        }
+      },
+      "endToEnd": {
+        "mismatch": 328,
+        "rejected": 34,
+        "exact": 11,
+        "safe_abstention": 20,
+        "unsafe": 7
+      }
+    },
+    "reserved": {
+      "runsMatch": true,
+      "seconds": [974.6, 702.7],
+      "cases": 60,
+      "unsentCases": 2,
+      "questions": 10028,
+      "scored": 9927,
+      "macro": 0.468691,
+      "pooled": 0.250428,
+      "brier": 0.977438,
+      "ece": 0.509964,
+      "failed": 0,
+      "missingTypes": [],
+      "perType": {
+        "adds": {
+          "accuracy": 0.166667,
+          "scored": 12
+        },
+        "bool": {
+          "accuracy": 0.034146,
+          "scored": 205
+        },
+        "col": {
+          "accuracy": 0.126196,
+          "scored": 1672
+        },
+        "dir": {
+          "accuracy": 0.955556,
+          "scored": 90
+        },
+        "f": {
+          "accuracy": 0.512289,
+          "scored": 1302
+        },
+        "kind": {
+          "accuracy": 0.352941,
+          "scored": 85
+        },
+        "lit": {
+          "accuracy": 0.833333,
+          "scored": 6
+        },
+        "outer": {
+          "accuracy": 0.5,
+          "scored": 2
+        },
+        "reading": {
+          "accuracy": 1.0,
+          "scored": 1
+        },
+        "role": {
+          "accuracy": 0.215218,
+          "scored": 6282
+        },
+        "val": {
+          "accuracy": 0.459259,
+          "scored": 270
+        }
+      },
+      "endToEnd": {
+        "mismatch": 40,
+        "unsafe": 2,
+        "exact": 5,
+        "safe_abstention": 2,
+        "rejected": 11
+      }
+    }
+  },
+  "clientAgreement": {
+    "sampled": 200,
+    "argmaxAgree": 200,
+    "trimmedBodyEqualsHarness": 200,
+    "trimmedKeepsNamedColumns": 200
+  }
+}
